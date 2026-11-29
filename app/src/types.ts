@@ -270,6 +270,12 @@ export interface AppProgramUpdateResult {
   checkedAt: string;
 }
 
+export interface ChangelogEntry {
+  version: string;
+  date: string | null;
+  changes: string[];
+}
+
 export interface FullAppState {
   platform: {
     os: string;
@@ -292,6 +298,7 @@ export interface FullAppState {
   steamSpeedHistory: SteamSpeedRun[];
   appUpdateState?: LocalAppUpdateState;
   rollbackInfo?: { available: boolean; createdAt: string | null; state?: LocalAppUpdateState | null };
+  changelog: ChangelogEntry[];
   serverBootId?: string;
   zapretFingerprint: string;
 }

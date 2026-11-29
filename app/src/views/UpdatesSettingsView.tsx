@@ -16,6 +16,7 @@ import {
   Sparkles,
   Search,
   Info,
+  BookOpen,
 } from 'lucide-react';
 import { api } from '../api';
 import { ModalBackdrop } from '../components/ModalBackdrop';
@@ -387,7 +388,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
         <>
           <div className="m3-card-compact" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="brand-mark"><Info size={18} /></div>
-            <div><div style={{ fontWeight: 650 }}>Zapret Control 1.0.1</div><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Релизная версия · управление Zapret без установки службы</div></div>
+            <div><div style={{ fontWeight: 650 }}>Zapret Control 1.1.0</div><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Релизная версия · управление Zapret без установки службы</div></div>
           </div>
       {/* 1. Self-Update Card for Zapret Control Program */}
       <div className="m3-card">
@@ -578,7 +579,45 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Zapret Versions & Update Checker */}
+      {/* 2. Zapret Control changelog */}
+      <div className="m3-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '11px', marginBottom: '14px' }}>
+          <div className="brand-mark"><BookOpen size={18} /></div>
+          <div>
+            <div style={{ fontSize: '15.5px', fontWeight: 600 }}>История изменений Zapret Control</div>
+            <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)', marginTop: 2 }}>
+              Кратко о новых возможностях и исправлениях в каждой версии
+            </div>
+          </div>
+        </div>
+
+        {(state.changelog || []).length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {(state.changelog || []).map((entry, index) => (
+              <details
+                key={`${entry.version}-${entry.date || index}`}
+                open={index === 0}
+                className="m3-card-compact"
+                style={{ background: 'var(--m3-surface-low)' }}
+              >
+                <summary style={{ cursor: 'pointer', fontWeight: 650, userSelect: 'none' }}>
+                  Версия {entry.version}
+                  {entry.date ? ` · ${new Date(`${entry.date}T00:00:00`).toLocaleDateString('ru-RU')}` : ''}
+                </summary>
+                <ul style={{ margin: '10px 0 0', paddingLeft: 20, color: 'var(--m3-text-secondary)', lineHeight: 1.55 }}>
+                  {entry.changes.map((change, changeIndex) => (
+                    <li key={changeIndex} style={{ marginTop: changeIndex === 0 ? 0 : 5 }}>{change}</li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>История изменений пока недоступна.</div>
+        )}
+      </div>
+
+      {/* 3. Zapret Versions & Update Checker */}
       <div className="m3-card">
         <div
           style={{

@@ -91,6 +91,27 @@ const PORT = Number(process.env.PORT || 3847);
 const HOST = process.env.HOST || '0.0.0.0';
 const SERVER_BOOT_ID = crypto.randomUUID();
 
+function readProgramChangelog() {
+  try {
+    const markdown = fs.readFileSync(path.join(REPO_ROOT, 'CHANGELOG.md'), 'utf8');
+    const sections = markdown.split(/^##\s+/m).slice(1);
+    return sections.map((section) => {
+      const [heading = '', ...lines] = section.split(/\r?\n/);
+      const match = heading.trim().match(/^(.+?)(?:\s+[—-]\s+(\d{4}-\d{2}-\d{2}))?$/);
+      return {
+        version: match?.[1]?.trim() || heading.trim(),
+        date: match?.[2] || null,
+        changes: lines
+          .map((line) => line.trim())
+          .filter((line) => /^[-*]\s+/.test(line))
+          .map((line) => line.replace(/^[-*]\s+/, '')),
+      };
+    }).filter((entry) => entry.version && entry.changes.length > 0);
+  } catch {
+    return [];
+  }
+}
+
 const INTEGRITY_MANIFEST = [
   { path: 'zapret/bin/winws2.exe', label: 'Движок winws2', essential: true },
   { path: 'zapret/bin/WinDivert.dll', label: 'Библиотека WinDivert', essential: true },
@@ -242,6 +263,7 @@ function buildFullState() {
     steamSpeedHistory: readSteamSpeedHistory(),
     appUpdateState: readLocalAppUpdateState(),
     rollbackInfo: getRollbackInfo(),
+    changelog: readProgramChangelog(),
     serverBootId: SERVER_BOOT_ID,
     zapretFingerprint: lastZapretFingerprint || computeZapretDirectoryFingerprint(zapretDir),
   };
