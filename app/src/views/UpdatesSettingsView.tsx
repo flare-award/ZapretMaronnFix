@@ -387,7 +387,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
         <>
           <div className="m3-card-compact" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="brand-mark"><Info size={18} /></div>
-            <div><div style={{ fontWeight: 650 }}>Zapret Control 1.0.0</div><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Релизная версия · управление Zapret без установки службы</div></div>
+            <div><div style={{ fontWeight: 650 }}>Zapret Control 1.0.1</div><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Релизная версия · управление Zapret без установки службы</div></div>
           </div>
       {/* 1. Self-Update Card for Zapret Control Program */}
       <div className="m3-card">

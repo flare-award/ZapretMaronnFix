@@ -89,6 +89,8 @@ namespace ZapretControlHost
     internal static class Program
     {
         private static Mutex singleInstanceMutex;
+        private static EventWaitHandle openWindowEvent;
+        private const string OpenWindowEventName = "Local\\ZapretControlOpenWindowEvent";
 
         [STAThread]
         private static void Main(string[] args)
@@ -119,6 +121,7 @@ namespace ZapretControlHost
             }
 
             bool createdNew = false;
+            try { openWindowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, OpenWindowEventName); } catch {}
             int mutexAttempts = relaunchAfterUpdate ? 50 : 1;
             for (int i = 0; i < mutexAttempts; i++)
             {
@@ -140,7 +143,7 @@ namespace ZapretControlHost
 
             if (!createdNew)
             {
-                FocusExistingWindow();
+                if (!FocusExistingWindow()) SignalOpenWindow();
                 return;
             }
 
@@ -176,6 +179,16 @@ namespace ZapretControlHost
             Application.Run(new TrayHostContext(startMinimized, preferredPort, relaunchAfterUpdate));
         }
 
+        public static void SignalOpenWindow()
+        {
+            try { if (openWindowEvent != null) openWindowEvent.Set(); } catch {}
+        }
+
+        public static bool ConsumeOpenWindowRequest()
+        {
+            try { return openWindowEvent != null && openWindowEvent.WaitOne(0); } catch { return false; }
+        }
+
         public static void ReleaseSingleInstanceMutex()
         {
             if (singleInstanceMutex != null)
@@ -196,6 +209,8 @@ namespace ZapretControlHost
                 }
                 singleInstanceMutex = null;
             }
+            try { if (openWindowEvent != null) openWindowEvent.Dispose(); } catch {}
+            openWindowEvent = null;
         }
 
         private static bool IsAdministrator()
@@ -217,7 +232,7 @@ namespace ZapretControlHost
                 NativeWin32.GetWindowText(hWnd, sb, sb.Capacity);
                 string title = sb.ToString();
                 if (!string.IsNullOrEmpty(title) &&
-                    title.IndexOf("Zapret Control", StringComparison.OrdinalIgnoreCase) >= 0)
+                    string.Equals(title.Trim(), "Zapret Control", StringComparison.OrdinalIgnoreCase))
                 {
                     found = hWnd;
                     return false;
@@ -235,7 +250,7 @@ namespace ZapretControlHost
                 NativeWin32.GetWindowText(hWnd, sb, sb.Capacity);
                 string title = sb.ToString();
                 if (!string.IsNullOrEmpty(title) &&
-                    title.IndexOf("Zapret Control", StringComparison.OrdinalIgnoreCase) >= 0)
+                    string.Equals(title.Trim(), "Zapret Control", StringComparison.OrdinalIgnoreCase))
                 {
                     NativeWin32.PostMessage(hWnd, NativeWin32.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 }
@@ -321,6 +336,7 @@ namespace ZapretControlHost
         private void OnWatchdogTick(object sender, EventArgs e)
         {
             if (isShuttingDown) return;
+            if (Program.ConsumeOpenWindowRequest()) OpenAppWindow();
 
             string hostUpdatingLock = Path.Combine(repoRoot, "app", "data", "host-updating.lock");
             if (!File.Exists(hostUpdatingLock))
@@ -864,7 +880,7 @@ namespace ZapretControlHost
             return null;
         }
 
-        private static void WaitForServerReady(int port, int timeoutMs)
+        private static bool WaitForServerReady(int port, int timeoutMs)
         {
             Stopwatch sw = Stopwatch.StartNew();
             string url = "http://127.0.0.1:" + port + "/api/state";
@@ -876,7 +892,7 @@ namespace ZapretControlHost
                     req.Timeout = 400;
                     using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                     {
-                        if ((int)resp.StatusCode == 200) return;
+                        if ((int)resp.StatusCode == 200) return true;
                     }
                 }
                 catch
@@ -884,6 +900,7 @@ namespace ZapretControlHost
                     Thread.Sleep(120);
                 }
             }
+            return false;
         }
 
         private void OpenAppWindow()
@@ -894,38 +911,70 @@ namespace ZapretControlHost
                 return;
             }
 
+            if (!WaitForServerReady(port, 1200))
+            {
+                bool backendMissing = (backendProcess == null || backendProcess.HasExited) &&
+                    (powershellBackend == null || powershellBackend.HasExited);
+                if (backendMissing) StartBackendServer();
+                if (!WaitForServerReady(port, 4200))
+                {
+                    MessageBox.Show("Локальный сервер Zapret Control не запустился. Перезапустите программу или проверьте антивирус.", "Zapret Control", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+            }
+
             string url = "http://127.0.0.1:" + port;
             string browserExe = FindAppModeBrowser();
-            if (!string.IsNullOrEmpty(browserExe))
+            if (string.IsNullOrEmpty(browserExe))
             {
-                string profileDir = Path.Combine(repoRoot, "app", "data", "ui-window-v2");
-                Directory.CreateDirectory(profileDir);
+                OpenInDefaultBrowser(url);
+                return;
+            }
 
+            try
+            {
+                string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZapretControl", "ui-window-v3");
+                Directory.CreateDirectory(profileDir);
                 ProcessStartInfo psi = new ProcessStartInfo
                 {
                     FileName = browserExe,
-                    Arguments = "--app=" + url + " --window-size=1260,820 --user-data-dir=\"" + profileDir + "\" --no-first-run --disable-extensions",
+                    Arguments = "--app=\"" + url + "\" --window-size=1260,820 --user-data-dir=\"" + profileDir + "\" --no-first-run --disable-extensions",
                     UseShellExecute = false
                 };
                 uiAppProcess = Process.Start(psi);
 
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    for (int attempt = 0; attempt < 25; attempt++)
+                    bool windowFound = false;
+                    for (int attempt = 0; attempt < 28; attempt++)
                     {
                         Thread.Sleep(180);
                         if (ApplyWindowIcons())
                         {
-                            Thread.Sleep(400);
+                            windowFound = true;
+                            Thread.Sleep(300);
                             ApplyWindowIcons();
                             break;
                         }
                     }
+                    if (!windowFound) OpenInDefaultBrowser(url);
                 });
             }
-            else
+            catch
             {
-                Process.Start(url);
+                OpenInDefaultBrowser(url);
+            }
+        }
+
+        private static void OpenInDefaultBrowser(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+            }
+            catch
+            {
+                MessageBox.Show("Не удалось открыть интерфейс. Адрес: " + url, "Zapret Control", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -959,7 +1008,9 @@ namespace ZapretControlHost
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft\\Edge\\Application\\msedge.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft\\Edge\\Application\\msedge.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google\\Chrome\\Application\\chrome.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Google\\Chrome\\Application\\chrome.exe")
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Google\\Chrome\\Application\\chrome.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft\\Edge\\Application\\msedge.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google\\Chrome\\Application\\chrome.exe")
             };
             foreach (string c in candidates)
             {
