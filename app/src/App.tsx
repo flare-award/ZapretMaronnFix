@@ -13,6 +13,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowUpCircle,
+  Info,
 } from 'lucide-react';
 import { api, type CreateProfilePayload } from './api';
 import type {
@@ -34,8 +35,9 @@ import { HostsView } from './views/HostsView';
 import { ToolsView } from './views/ToolsView';
 import { UpdatesSettingsView } from './views/UpdatesSettingsView';
 import { formatDuration } from './utils/metrics';
+import { OnboardingWizard } from './components/OnboardingWizard';
 
-type NavTab = 'connect' | 'profiles' | 'tests' | 'filters' | 'lists' | 'hosts' | 'tools' | 'settings';
+type NavTab = 'connect' | 'profiles' | 'tests' | 'filters' | 'lists' | 'hosts' | 'tools' | 'settings' | 'about';
 
 const TAB_LABELS: Record<NavTab, string> = {
   connect: 'Подключение',
@@ -46,6 +48,7 @@ const TAB_LABELS: Record<NavTab, string> = {
   hosts: 'Hosts',
   tools: 'Инструменты',
   settings: 'Настройки',
+  about: 'О программе',
 };
 
 export const App: React.FC = () => {
@@ -211,9 +214,19 @@ export const App: React.FC = () => {
   }, [state, selectedHistoryFile, customHistoryReport]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = state?.settings.theme || 'dark';
-    document.documentElement.dataset.accent = state?.settings.accent || 'blue';
-  }, [state?.settings.theme, state?.settings.accent]);
+    const selectedTheme = state?.settings.theme || 'dark';
+    const media = window.matchMedia('(prefers-color-scheme: light)');
+    const applyAppearance = () => {
+      document.documentElement.dataset.theme = selectedTheme === 'system'
+        ? (media.matches ? 'light' : 'dark')
+        : selectedTheme;
+      document.documentElement.dataset.accent = state?.settings.accent || 'blue';
+      document.documentElement.dataset.density = state?.settings.density || 'standard';
+    };
+    applyAppearance();
+    media.addEventListener?.('change', applyAppearance);
+    return () => media.removeEventListener?.('change', applyAppearance);
+  }, [state?.settings.theme, state?.settings.accent, state?.settings.density]);
 
   // Uptime clock tick only when running
   useEffect(() => {
@@ -522,6 +535,11 @@ export const App: React.FC = () => {
       id: 'settings',
       label: TAB_LABELS.settings,
       icon: <Settings size={17} strokeWidth={1.9} />,
+    },
+    {
+      id: 'about',
+      label: TAB_LABELS.about,
+      icon: <Info size={17} strokeWidth={1.9} />,
       showUpdateIcon: Boolean(updateInfo?.updateAvailable || appUpdateInfo?.updateAvailable),
     },
   ];
@@ -546,7 +564,10 @@ export const App: React.FC = () => {
               key={item.id}
               type="button"
               className={`nav-item ${tab === item.id ? 'active' : ''}`}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                if (tab !== item.id && document.body.dataset.unsavedEditor === 'true' && !window.confirm('Есть несохранённые изменения. Перейти без сохранения?')) return;
+                setTab(item.id);
+              }}
             >
               {item.icon}
               <span className="nav-item-label">{item.label}</span>
@@ -701,6 +722,24 @@ export const App: React.FC = () => {
 
           {tab === 'settings' && (
             <UpdatesSettingsView
+              mode="settings"
+              state={state}
+              updateInfo={updateInfo}
+              checkingUpdate={checkingUpdate}
+              onCheckUpdate={() => handleCheckUpdate(false)}
+              appUpdateInfo={appUpdateInfo}
+              checkingAppUpdate={checkingAppUpdate}
+              onCheckAppUpdate={() => handleCheckAppUpdate(false)}
+              onUpdateInfoLoaded={setUpdateInfo}
+              onUpdateSettings={handleUpdateSettings}
+              onStateUpdated={setState}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === 'about' && (
+            <UpdatesSettingsView
+              mode="about"
               state={state}
               updateInfo={updateInfo}
               checkingUpdate={checkingUpdate}
@@ -716,6 +755,10 @@ export const App: React.FC = () => {
           )}
         </div>
       </main>
+
+      {!state.settings.onboardingCompleted && (
+        <OnboardingWizard state={state} onUpdateSettings={handleUpdateSettings} onNotify={notify} />
+      )}
 
       {toast && (
         <div className={`toast-banner ${toast.isError ? 'error' : ''}`}>

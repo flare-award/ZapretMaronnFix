@@ -209,6 +209,7 @@ export const api = {
     }>('/api/updates/download-latest', { method: 'POST' }),
 
   checkAppUpdate: () => request<AppProgramUpdateResult>('/api/app-update/check'),
+  rollbackAppUpdate: () => request<{ ok: boolean; restarting: boolean }>('/api/app-update/rollback', { method: 'POST' }),
 
   installAppUpdate: (zipBase64?: string) =>
     request<{ ok: boolean; restarting: boolean; installedShortSha: string; message: string }>(
@@ -244,6 +245,8 @@ export const api = {
       method: 'POST',
     }),
 
+  getIntegrity: () => request<{ items: Array<{ path: string; label: string; essential: boolean; exists: boolean }> }>('/api/integrity'),
+  restoreIntegrity: (paths: string[]) => request<{ restored: string[]; items: Array<{ path: string; label: string; essential: boolean; exists: boolean }> }>('/api/integrity/restore', { method: 'POST', body: JSON.stringify({ paths }) }),
   getDiagnostics: () => request<{ checks: DiagnosticCheck[]; checkedAt: string }>('/api/diagnostics'),
 
   fixWinDivert: () => request<{ ok: boolean; actions: string[] }>('/api/diagnostics/fix-windivert', { method: 'POST' }),
@@ -267,6 +270,13 @@ export const api = {
     }),
   updateSystemHosts: () =>
     request<{ path: string; content: string; sourceUrl: string }>('/api/hosts/update', { method: 'POST' }),
+  getHostsBackups: () =>
+    request<{ backups: Array<{ fileName: string; createdAt: string; sizeBytes: number }> }>('/api/hosts/backups'),
+  restoreHostsBackup: (fileName: string) =>
+    request<{ path: string; content: string; backups: Array<{ fileName: string; createdAt: string; sizeBytes: number }> }>('/api/hosts/restore', {
+      method: 'POST', body: JSON.stringify({ fileName }),
+    }),
+  getEventLog: () => request<{ events: Array<{ at: string; type: string; message: string; details?: unknown }> }>('/api/event-log'),
   openSystemHostsLocation: () =>
     request<{ opened: boolean; path: string }>('/api/hosts/open-location', { method: 'POST' }),
 

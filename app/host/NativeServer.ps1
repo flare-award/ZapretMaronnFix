@@ -28,8 +28,16 @@ function Get-AppSettings {
         showBestStrategyCards = $true
         connectLayout = "split"
         theme = "dark"
+        density = "standard"
         accent = "blue"
         skippedZapretVersion = $null
+        onboardingCompleted = (Test-Path $SettingsFile)
+        trackStrategyHistory = $true
+        eventLogEnabled = $true
+        efficientBackgroundMode = $true
+        testHistoryLimit = 20
+        eventLogLimit = 200
+        hostsBackupLimit = 5
         developerMode = $false
         autoStartStrategyOnLaunch = $false
         launchOnWindowsStartup = $false
@@ -188,7 +196,20 @@ $SteamSpeedStateFile = Join-Path $DataDir "steam-speed-state.json"
 $SteamSpeedHistoryFile = Join-Path $DataDir "steam-speed-history.json"
 $SteamSpeedStopFile = Join-Path $DataDir "steam-speed-stop.flag"
 $ProblemFixesFile = Join-Path $DataDir "problem-fixes.json"
+
+function Backup-SystemHosts([string]$reason) {
+    if (-not (Test-Path $SystemHostsFile)) { return $null }
+    $stamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH-mm-ss-fffZ")
+    $name = "hosts-$stamp-$reason.txt"
+    Copy-Item -LiteralPath $SystemHostsFile -Destination (Join-Path $HostsBackupDir $name) -Force
+    $limit = [int](Get-AppSettings).hostsBackupLimit
+    if ($limit -gt 0) { Get-ChildItem $HostsBackupDir -Filter "hosts-*.txt" | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip $limit | Remove-Item -Force -ErrorAction SilentlyContinue }
+    return $name
+}
+
 $SystemHostsFile = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+$HostsBackupDir = Join-Path $DataDir "hosts-backups"
+New-Item -ItemType Directory -Force -Path $HostsBackupDir | Out-Null
 $script:SteamSpeedProcess = $null
 $script:SteamRestoreStrategy = $null
 $script:SteamHostsChecked = $false
@@ -766,6 +787,7 @@ while ($listener.IsListening) {
             }
 
             if ($urlPath -eq "/api/hosts" -and $req.HttpMethod -eq "PUT") {
+                $null = Backup-SystemHosts "before-save"
                 [System.IO.File]::WriteAllText($SystemHostsFile, [string]$bodyObj.content, (New-Object System.Text.UTF8Encoding($false)))
                 $hostsContent = [System.IO.File]::ReadAllText($SystemHostsFile)
                 $hBytes = [System.Text.Encoding]::UTF8.GetBytes((@{ path = $SystemHostsFile; content = $hostsContent } | ConvertTo-Json -Depth 4))
@@ -783,10 +805,29 @@ while ($listener.IsListening) {
                 if ($currentHosts -match "$escapedBegin[\s\S]*?$escapedEnd") {
                     $nextHosts = [regex]::Replace($currentHosts, "$escapedBegin[\s\S]*?$escapedEnd", [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $managedHosts })
                 } else { $nextHosts = $currentHosts.TrimEnd() + "`r`n`r`n$managedHosts`r`n" }
+                $null = Backup-SystemHosts "before-update"
                 [System.IO.File]::WriteAllText($SystemHostsFile, $nextHosts, (New-Object System.Text.UTF8Encoding($false)))
                 $hBytes = [System.Text.Encoding]::UTF8.GetBytes((@{ path = $SystemHostsFile; content = $nextHosts; sourceUrl = $sourceUrl } | ConvertTo-Json -Depth 4))
                 $res.StatusCode = 200; $res.ContentType = "application/json; charset=utf-8"
                 $res.OutputStream.Write($hBytes, 0, $hBytes.Length); $res.Close(); continue
+            }
+
+            if ($urlPath -eq "/api/hosts/backups" -and $req.HttpMethod -eq "GET") {
+                $items = @(Get-ChildItem $HostsBackupDir -Filter "hosts-*.txt" -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | ForEach-Object { @{ fileName = $_.Name; createdAt = $_.LastWriteTimeUtc.ToString("o"); sizeBytes = $_.Length } })
+                $hBytes = [System.Text.Encoding]::UTF8.GetBytes((@{ backups = $items } | ConvertTo-Json -Depth 4))
+                $res.StatusCode = 200; $res.ContentType = "application/json; charset=utf-8"; $res.OutputStream.Write($hBytes, 0, $hBytes.Length); $res.Close(); continue
+            }
+
+            if ($urlPath -eq "/api/hosts/restore" -and $req.HttpMethod -eq "POST") {
+                $safeName = [System.IO.Path]::GetFileName([string]$bodyObj.fileName)
+                $sourceBackup = Join-Path $HostsBackupDir $safeName
+                if (-not (Test-Path $sourceBackup)) { throw "Резервная копия Hosts не найдена" }
+                $null = Backup-SystemHosts "before-restore"
+                Copy-Item -LiteralPath $sourceBackup -Destination $SystemHostsFile -Force
+                $contentNow = [System.IO.File]::ReadAllText($SystemHostsFile)
+                $items = @(Get-ChildItem $HostsBackupDir -Filter "hosts-*.txt" | Sort-Object LastWriteTimeUtc -Descending | ForEach-Object { @{ fileName = $_.Name; createdAt = $_.LastWriteTimeUtc.ToString("o"); sizeBytes = $_.Length } })
+                $hBytes = [System.Text.Encoding]::UTF8.GetBytes((@{ path = $SystemHostsFile; content = $contentNow; backups = $items } | ConvertTo-Json -Depth 5))
+                $res.StatusCode = 200; $res.ContentType = "application/json; charset=utf-8"; $res.OutputStream.Write($hBytes, 0, $hBytes.Length); $res.Close(); continue
             }
 
             if ($urlPath -eq "/api/hosts/open-location" -and $req.HttpMethod -eq "POST") {

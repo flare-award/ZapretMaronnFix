@@ -18,9 +18,17 @@ export interface AppSettings {
   showWinwsConsole: boolean;
   showBestStrategyCards: boolean;
   connectLayout: ConnectLayoutMode;
-  theme: 'dark' | 'light';
+  theme: 'dark' | 'light' | 'system';
+  density: 'compact' | 'standard' | 'comfortable';
   accent: 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'yellow';
   skippedZapretVersion: string | null;
+  onboardingCompleted: boolean;
+  trackStrategyHistory: boolean;
+  eventLogEnabled: boolean;
+  efficientBackgroundMode: boolean;
+  testHistoryLimit: number;
+  eventLogLimit: number;
+  hostsBackupLimit: number;
   developerMode: boolean;
 }
 
@@ -283,6 +291,7 @@ export interface FullAppState {
   steamSpeedJob: SteamSpeedJobState;
   steamSpeedHistory: SteamSpeedRun[];
   appUpdateState?: LocalAppUpdateState;
+  rollbackInfo?: { available: boolean; createdAt: string | null; state?: LocalAppUpdateState | null };
   serverBootId?: string;
   zapretFingerprint: string;
 }

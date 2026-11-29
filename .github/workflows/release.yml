@@ -1,0 +1,68 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+      CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - name: Compile launcher
+        shell: cmd
+        run: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /win32icon:app\host\app.ico /out:ZapretControl.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll app\host\ZapretControl.cs
+      - name: Sign launcher when certificate is configured
+        if: env.CERTIFICATE_BASE64 != ''
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes('certificate.pfx', [Convert]::FromBase64String($env:CERTIFICATE_BASE64))
+          & signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f certificate.pfx /p $env:CERTIFICATE_PASSWORD ZapretControl.exe
+          Remove-Item certificate.pfx -Force
+      - name: Prepare portable files
+        shell: pwsh
+        run: |
+          New-Item release-stage -ItemType Directory
+          New-Item release-output -ItemType Directory
+          Copy-Item ZapretControl.exe, ZapretControl.bat, README.md, CHANGELOG.md -Destination release-stage
+          Copy-Item app -Destination release-stage/app -Recurse
+          Remove-Item release-stage/app/node_modules -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item release-stage/app/data -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item zapret -Destination release-stage/zapret -Recurse
+          New-Item release-stage/runtime -ItemType Directory
+          Copy-Item (Get-Command node).Source -Destination release-stage/runtime/node.exe
+          Compress-Archive release-stage/* release-output/ZapretControl-Portable-1.0.0.zip -CompressionLevel Optimal -Force
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\ZapretControl.iss
+      - name: Sign installer when certificate is configured
+        if: env.CERTIFICATE_BASE64 != ''
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes('certificate.pfx', [Convert]::FromBase64String($env:CERTIFICATE_BASE64))
+          & signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f certificate.pfx /p $env:CERTIFICATE_PASSWORD release-output\ZapretControl-Setup-1.0.0.exe
+          Remove-Item certificate.pfx -Force
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Zapret Control 1.0.0
+          generate_release_notes: true
+          files: |
+            release-output/ZapretControl-Portable-1.0.0.zip
+            release-output/ZapretControl-Setup-1.0.0.exe

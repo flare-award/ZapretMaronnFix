@@ -31,6 +31,19 @@ export const ListsView: React.FC<ListsViewProps> = ({ state, onStateUpdated, onN
   const isDirty = doc !== null && rawText !== doc.content;
 
   useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (isDirty) event.preventDefault(); };
+    document.body.dataset.unsavedEditor = isDirty ? 'true' : 'false';
+    window.addEventListener('beforeunload', warn);
+    return () => { window.removeEventListener('beforeunload', warn); delete document.body.dataset.unsavedEditor; };
+  }, [isDirty]);
+
+  const selectList = (nextId: string) => {
+    if (nextId === selectedId) return;
+    if (isDirty && !window.confirm('В списке есть несохранённые изменения. Перейти без сохранения?')) return;
+    setSelectedId(nextId);
+  };
+
+  useEffect(() => {
     let cancelled = false;
     api
       .getList(selectedId)
@@ -144,7 +157,7 @@ export const ListsView: React.FC<ListsViewProps> = ({ state, onStateUpdated, onN
                 const active = lm.id === selectedId;
                 const fileName = lm.relPath.split(/[\\/]/).pop() || lm.relPath;
                 return (
-                  <button key={lm.id} type="button" className={`list-selector-item ${active ? 'active' : ''}`} onClick={() => setSelectedId(lm.id)}>
+                  <button key={lm.id} type="button" className={`list-selector-item ${active ? 'active' : ''}`} onClick={() => selectList(lm.id)}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                       <span className="mono" style={{ fontWeight: 600, fontSize: '12px' }}>{fileName}</span>
                       <span className="score-pill">{lm.entriesCount}</span>

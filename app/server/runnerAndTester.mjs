@@ -16,6 +16,7 @@ import {
   readTestHistory,
   computeStrategyMetrics,
   REPO_ROOT,
+  appendEventLog,
 } from './zapretAdapter.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -174,6 +175,7 @@ export async function enableTcpTimestampsAction() {
 }
 
 export async function stopStrategyProcess(options = {}) {
+  const strategyWasRunning = runtimeState.running ? runtimeState.activeStrategy : null;
   stoppingIntentionally = true;
   if (activeChild) {
     try {
@@ -198,6 +200,7 @@ export async function stopStrategyProcess(options = {}) {
     expandedCommand: null,
   };
   stoppingIntentionally = false;
+  if (strategyWasRunning && !testJob.running) appendEventLog('strategy', 'Стратегия остановлена', { strategy: strategyWasRunning });
   return getRuntimeState();
 }
 
@@ -322,6 +325,9 @@ export async function startStrategyProcess(strategyFileOverride, options = {}) {
     };
   }
 
+  if (!options.preserveSelectedStrategy && !testJob.running) {
+    appendEventLog('strategy', 'Стратегия запущена', { strategy: strategyFile, executable: parsed.executableName });
+  }
   return getRuntimeState();
 }
 
@@ -921,6 +927,11 @@ export async function startTestSuite({ strategies: requestedStrategies, categori
           'utf8'
         );
         testJob.savedFileName = fileName;
+        const historyLimit = Number(settings.testHistoryLimit) || 0;
+        if (historyLimit > 0) {
+          const reports = fs.readdirSync(resultsDir).filter((name) => /^test_results_.*\.txt$/i.test(name)).sort().reverse();
+          for (const oldReport of reports.slice(historyLimit)) fs.rmSync(path.join(resultsDir, oldReport), { force: true });
+        }
       }
     } catch (err) {
       testJob.error = err instanceof Error ? err.message : String(err);
@@ -936,6 +947,11 @@ export async function startTestSuite({ strategies: requestedStrategies, categori
           // ignore
         }
       }
+      appendEventLog('test', testJob.error ? 'Тестирование завершилось с ошибкой' : testJob.aborted ? 'Тестирование остановлено' : 'Тестирование завершено', {
+        mode: testJob.mode,
+        strategies: testJob.results.length,
+        error: testJob.error,
+      });
       notifyRuntimeChanged();
     }
   })();

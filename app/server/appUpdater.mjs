@@ -21,6 +21,7 @@ const APP_UPDATE_STATE_FILE = path.join(DATA_DIR, 'app-update-state.json');
 const RESUME_AFTER_UPDATE_FILE = path.join(DATA_DIR, 'resume-after-update.json');
 const UPDATE_LOG_FILE = path.join(DATA_DIR, 'last-update.log');
 const HOST_UPDATING_LOCK_FILE = path.join(DATA_DIR, 'host-updating.lock');
+const ROLLBACK_DIR = path.join(DATA_DIR, 'update-rollback');
 
 // Files inside zapret/ and app/data/ that belong to the user and must never be overwritten
 const PRESERVED_ZAPRET_REL_PATHS = [
@@ -729,6 +730,45 @@ function writeUtf8BomCrlf(filePath, content) {
   fs.writeFileSync(filePath, Buffer.concat([bom, Buffer.from(crlf, 'utf8')]));
 }
 
+function copyTree(source, destination) {
+  if (!fs.existsSync(source)) return;
+  const stat = fs.statSync(source);
+  if (stat.isDirectory()) {
+    fs.mkdirSync(destination, { recursive: true });
+    for (const name of fs.readdirSync(source)) {
+      if (name === 'node_modules' || name === 'data') continue;
+      copyTree(path.join(source, name), path.join(destination, name));
+    }
+  } else {
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.copyFileSync(source, destination);
+  }
+}
+
+function createRollbackSnapshot() {
+  fs.rmSync(ROLLBACK_DIR, { recursive: true, force: true });
+  fs.mkdirSync(ROLLBACK_DIR, { recursive: true });
+  for (const rel of ['ZapretControl.bat', 'app/server', 'app/static', 'app/src', 'app/host', 'app/public', 'app/package.json', 'app/package-lock.json', 'app/index.html', 'app/tsconfig.json', 'app/vite.config.ts']) {
+    copyTree(path.join(REPO_ROOT, rel), path.join(ROLLBACK_DIR, rel));
+  }
+  fs.writeFileSync(path.join(ROLLBACK_DIR, 'snapshot.json'), JSON.stringify({ createdAt: new Date().toISOString(), state: readLocalAppUpdateState() }, null, 2));
+}
+
+export function getRollbackInfo() {
+  const metaPath = path.join(ROLLBACK_DIR, 'snapshot.json');
+  if (!fs.existsSync(metaPath)) return { available: false, createdAt: null, state: null };
+  try { return { available: true, ...JSON.parse(fs.readFileSync(metaPath, 'utf8')) }; }
+  catch { return { available: true, createdAt: null, state: null }; }
+}
+
+export function rollbackProgramUpdate() {
+  if (!getRollbackInfo().available) throw new Error('Предыдущая версия программы не сохранена');
+  for (const rel of ['ZapretControl.bat', 'app/server', 'app/static', 'app/src', 'app/host', 'app/public', 'app/package.json', 'app/package-lock.json', 'app/index.html', 'app/tsconfig.json', 'app/vite.config.ts']) {
+    copyTree(path.join(ROLLBACK_DIR, rel), path.join(REPO_ROOT, rel));
+  }
+  return { ok: true, restarting: true };
+}
+
 export async function installProgramUpdate({
   zipBase64 = null,
   activeRunningStrategy = null,
@@ -777,6 +817,10 @@ export async function installProgramUpdate({
       'utf8'
     );
   }
+
+  // Keep one complete known-good application snapshot. User data lives outside
+  // this snapshot and is never rolled back.
+  createRollbackSnapshot();
 
   if (typeof onBeforeApply === 'function') {
     try {

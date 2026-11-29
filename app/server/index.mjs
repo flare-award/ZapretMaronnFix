@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import {
   APP_DIR,
+  REPO_ROOT,
   loadSettings,
   saveSettings,
   readZapretInfo,
@@ -46,6 +47,12 @@ import {
   applyEnabledProblemFixes,
   readProblemFixesState,
   setProblemFixEnabled,
+  atomicWriteFileSync,
+  appendEventLog,
+  readEventLog,
+  backupHostsFile,
+  listHostsBackups,
+  restoreHostsBackup,
 } from './zapretAdapter.mjs';
 import {
   setRuntimeChangeListener,
@@ -74,6 +81,8 @@ import {
   readLocalAppUpdateState,
   checkProgramUpdate,
   installProgramUpdate,
+  getRollbackInfo,
+  rollbackProgramUpdate,
   consumeResumeAfterUpdateFlag,
 } from './appUpdater.mjs';
 
@@ -81,6 +90,38 @@ const STATIC_DIR = path.join(APP_DIR, 'static');
 const PORT = Number(process.env.PORT || 3847);
 const HOST = process.env.HOST || '0.0.0.0';
 const SERVER_BOOT_ID = crypto.randomUUID();
+
+const INTEGRITY_MANIFEST = [
+  { path: 'zapret/bin/winws2.exe', label: 'Движок winws2', essential: true },
+  { path: 'zapret/bin/WinDivert.dll', label: 'Библиотека WinDivert', essential: true },
+  { path: 'zapret/bin/WinDivert64.sys', label: 'Драйвер WinDivert', essential: true },
+  { path: 'zapret/lua/blobs.lua', label: 'Lua: blobs', essential: true },
+  { path: 'zapret/lua/zapret-lib.lua', label: 'Lua: библиотека', essential: true },
+  { path: 'zapret/lua/zapret-antidpi.lua', label: 'Lua: antidpi', essential: true },
+  { path: 'zapret/service.bat', label: 'Служебный файл Zapret', essential: true },
+  { path: 'zapret/general.bat', label: 'Основная стратегия', essential: false },
+  { path: 'zapret/general (ALT11).bat', label: 'Стратегия ALT11', essential: false },
+  { path: 'zapret/general (ALT13).bat', label: 'Стратегия ALT13', essential: false },
+  { path: 'zapret/utils/targets.txt', label: 'Цели проверки', essential: false },
+];
+
+function scanInstallationIntegrity() {
+  return INTEGRITY_MANIFEST.map((item) => ({ ...item, exists: fs.existsSync(path.join(REPO_ROOT, item.path)) }));
+}
+
+async function restoreIntegrityFiles(selectedPaths) {
+  const allowed = new Set(INTEGRITY_MANIFEST.map((item) => item.path));
+  const restored = [];
+  for (const relPath of selectedPaths.filter((item) => allowed.has(item))) {
+    const apiUrl = `https://api.github.com/repos/flare-award/ZapretMaronnFix/contents/${relPath.split('/').map(encodeURIComponent).join('/')}?ref=arena%2F9383b414-zapretmaronnfix`;
+    const response = await fetch(apiUrl, { headers: { 'User-Agent': 'ZapretControl/1.0', Accept: 'application/vnd.github.raw' }, signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw new Error(`Не удалось восстановить ${relPath} (${response.status})`);
+    atomicWriteFileSync(path.join(REPO_ROOT, relPath), Buffer.from(await response.arrayBuffer()));
+    restored.push(relPath);
+  }
+  appendEventLog('integrity', 'Восстановлены компоненты установки', { restored });
+  return restored;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -200,6 +241,7 @@ function buildFullState() {
     steamSpeedJob: getSteamSpeedJobState(),
     steamSpeedHistory: readSteamSpeedHistory(),
     appUpdateState: readLocalAppUpdateState(),
+    rollbackInfo: getRollbackInfo(),
     serverBootId: SERVER_BOOT_ID,
     zapretFingerprint: lastZapretFingerprint || computeZapretDirectoryFingerprint(zapretDir),
   };
@@ -613,6 +655,14 @@ async function handleApi(req, res, pathname, urlObj) {
     return;
   }
 
+  if (method === 'POST' && pathname === '/api/app-update/rollback') {
+    const result = rollbackProgramUpdate();
+    appendEventLog('update', 'Восстановлена предыдущая версия программы');
+    sendJson(res, 200, result);
+    setTimeout(() => process.exit(0), 180);
+    return;
+  }
+
   if (method === 'POST' && pathname === '/api/app-update/install') {
     const body = await readJsonBody(req);
     const runtime = getRuntimeState();
@@ -801,8 +851,10 @@ async function handleApi(req, res, pathname, urlObj) {
     }
     const body = await readJsonBody(req);
     const hostsPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
-    fs.writeFileSync(hostsPath, String(body.content ?? ''), 'utf8');
-    sendJson(res, 200, { path: hostsPath, content: fs.readFileSync(hostsPath, 'utf8') });
+    const backupFile = backupHostsFile(hostsPath, 'before-save');
+    atomicWriteFileSync(hostsPath, String(body.content ?? ''), 'utf8');
+    appendEventLog('hosts', 'Системный Hosts сохранён вручную', { backupFile });
+    sendJson(res, 200, { path: hostsPath, content: fs.readFileSync(hostsPath, 'utf8'), backupFile });
     return;
   }
 
@@ -824,8 +876,32 @@ async function handleApi(req, res, pathname, urlObj) {
     const content = blockPattern.test(current)
       ? current.replace(blockPattern, managed)
       : `${current.trimEnd()}\r\n\r\n${managed}\r\n`;
-    fs.writeFileSync(hostsPath, content, 'utf8');
-    sendJson(res, 200, { path: hostsPath, content, sourceUrl });
+    const backupFile = backupHostsFile(hostsPath, 'before-update');
+    atomicWriteFileSync(hostsPath, content, 'utf8');
+    appendEventLog('hosts', 'Hosts обновлён из официального источника', { backupFile });
+    sendJson(res, 200, { path: hostsPath, content, sourceUrl, backupFile });
+    return;
+  }
+
+  if (pathname === '/api/hosts/backups' && method === 'GET') {
+    sendJson(res, 200, { backups: listHostsBackups() });
+    return;
+  }
+
+  if (pathname === '/api/hosts/restore' && method === 'POST') {
+    if (os.platform() !== 'win32') {
+      sendJson(res, 400, { error: 'Восстановление системного Hosts доступно только в Windows' });
+      return;
+    }
+    const body = await readJsonBody(req);
+    const hostsPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
+    const content = restoreHostsBackup(hostsPath, body.fileName);
+    sendJson(res, 200, { path: hostsPath, content, backups: listHostsBackups() });
+    return;
+  }
+
+  if (pathname === '/api/event-log' && method === 'GET') {
+    sendJson(res, 200, { events: readEventLog() });
     return;
   }
 
@@ -835,6 +911,18 @@ async function handleApi(req, res, pathname, urlObj) {
       : '/etc/hosts';
     if (os.platform() === 'win32') execFile('explorer.exe', [`/select,${hostsPath}`], () => {});
     sendJson(res, 200, { opened: os.platform() === 'win32', path: hostsPath });
+    return;
+  }
+
+  if (method === 'GET' && pathname === '/api/integrity') {
+    sendJson(res, 200, { items: scanInstallationIntegrity() });
+    return;
+  }
+
+  if (method === 'POST' && pathname === '/api/integrity/restore') {
+    const body = await readJsonBody(req);
+    const restored = await restoreIntegrityFiles(Array.isArray(body.paths) ? body.paths.map(String) : []);
+    sendJson(res, 200, { restored, items: scanInstallationIntegrity() });
     return;
   }
 

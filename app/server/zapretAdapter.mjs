@@ -17,6 +17,8 @@ export const APP_DIR = path.resolve(__dirname, '..');
 export const REPO_ROOT = path.resolve(APP_DIR, '..');
 export const DATA_DIR = path.join(APP_DIR, 'data');
 export const BACKUPS_DIR = path.join(DATA_DIR, 'user-lists-backup');
+export const HOSTS_BACKUPS_DIR = path.join(DATA_DIR, 'hosts-backups');
+const EVENTS_PATH = path.join(DATA_DIR, 'events.ndjson');
 const SETTINGS_PATH = path.join(DATA_DIR, 'settings.json');
 const PROFILES_PATH = path.join(DATA_DIR, 'profiles.json');
 const PROBLEM_FIXES_PATH = path.join(DATA_DIR, 'problem-fixes.json');
@@ -86,8 +88,16 @@ const DEFAULT_SETTINGS = {
   showBestStrategyCards: true,
   connectLayout: 'split',
   theme: 'dark',
+  density: 'standard',
   accent: 'blue',
   skippedZapretVersion: null,
+  onboardingCompleted: false,
+  trackStrategyHistory: true,
+  eventLogEnabled: true,
+  efficientBackgroundMode: true,
+  testHistoryLimit: 20,
+  eventLogLimit: 200,
+  hostsBackupLimit: 5,
   developerMode: false,
 };
 
@@ -161,6 +171,77 @@ export const LIST_DEFINITIONS = [
 function ensureDirs() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+  fs.mkdirSync(HOSTS_BACKUPS_DIR, { recursive: true });
+}
+
+export function atomicWriteFileSync(filePath, content, encoding = 'utf8') {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tempPath, content, encoding);
+    try {
+      fs.renameSync(tempPath, filePath);
+    } catch {
+      fs.copyFileSync(tempPath, filePath);
+      fs.rmSync(tempPath, { force: true });
+    }
+  } finally {
+    if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
+  }
+}
+
+export function appendEventLog(type, message, details = null) {
+  const settings = loadSettings();
+  if (!settings.eventLogEnabled) return;
+  ensureDirs();
+  const entry = { at: new Date().toISOString(), type, message, details };
+  fs.appendFileSync(EVENTS_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
+  const limit = Number(settings.eventLogLimit) || 0;
+  if (limit > 0) {
+    const lines = fs.readFileSync(EVENTS_PATH, 'utf8').split(/\r?\n/).filter(Boolean);
+    if (lines.length > limit + 40) atomicWriteFileSync(EVENTS_PATH, `${lines.slice(-limit).join('\n')}\n`);
+  }
+}
+
+export function readEventLog() {
+  if (!fs.existsSync(EVENTS_PATH)) return [];
+  const limit = Number(loadSettings().eventLogLimit) || 0;
+  const lines = fs.readFileSync(EVENTS_PATH, 'utf8').split(/\r?\n/).filter(Boolean);
+  return (limit > 0 ? lines.slice(-limit) : lines).reverse().map((line) => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter(Boolean);
+}
+
+export function backupHostsFile(hostsPath, reason = 'manual') {
+  if (!fs.existsSync(hostsPath)) return null;
+  ensureDirs();
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = path.join(HOSTS_BACKUPS_DIR, `hosts-${stamp}-${reason}.txt`);
+  fs.copyFileSync(hostsPath, backupPath);
+  const limit = Number(loadSettings().hostsBackupLimit) || 0;
+  if (limit > 0) {
+    const files = fs.readdirSync(HOSTS_BACKUPS_DIR).filter((name) => name.startsWith('hosts-')).sort().reverse();
+    for (const old of files.slice(limit)) fs.rmSync(path.join(HOSTS_BACKUPS_DIR, old), { force: true });
+  }
+  return path.basename(backupPath);
+}
+
+export function listHostsBackups() {
+  ensureDirs();
+  return fs.readdirSync(HOSTS_BACKUPS_DIR).filter((name) => /^hosts-.*\.txt$/i.test(name)).sort().reverse().map((name) => {
+    const stat = fs.statSync(path.join(HOSTS_BACKUPS_DIR, name));
+    return { fileName: name, createdAt: stat.mtime.toISOString(), sizeBytes: stat.size };
+  });
+}
+
+export function restoreHostsBackup(hostsPath, fileName) {
+  const safeName = path.basename(String(fileName || ''));
+  const source = path.join(HOSTS_BACKUPS_DIR, safeName);
+  if (!/^hosts-.*\.txt$/i.test(safeName) || !fs.existsSync(source)) throw new Error('Резервная копия Hosts не найдена');
+  backupHostsFile(hostsPath, 'before-restore');
+  atomicWriteFileSync(hostsPath, fs.readFileSync(source));
+  appendEventLog('hosts', 'Восстановлена резервная копия Hosts', { fileName: safeName });
+  return fs.readFileSync(hostsPath, 'utf8');
 }
 
 export function loadSettings() {
@@ -168,6 +249,8 @@ export function loadSettings() {
   try {
     if (fs.existsSync(SETTINGS_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
+      // Existing installations should not be interrupted by a "first launch" wizard.
+      if (parsed.onboardingCompleted === undefined) parsed.onboardingCompleted = true;
       const merged = { ...DEFAULT_SETTINGS, ...parsed };
       if (!Array.isArray(merged.favoriteStrategies)) {
         merged.favoriteStrategies = [];
@@ -177,8 +260,17 @@ export function loadSettings() {
         );
       }
       merged.autoRestartOnCrash = merged.autoRestartOnCrash !== false;
-      if (!['dark', 'light'].includes(merged.theme)) merged.theme = 'dark';
+      if (!['dark', 'light', 'system'].includes(merged.theme)) merged.theme = 'dark';
+      if (!['compact', 'standard', 'comfortable'].includes(merged.density)) merged.density = 'standard';
       if (!['blue', 'violet', 'green', 'orange', 'red', 'yellow'].includes(merged.accent)) merged.accent = 'blue';
+      merged.onboardingCompleted = merged.onboardingCompleted === true;
+      merged.trackStrategyHistory = merged.trackStrategyHistory !== false;
+      merged.eventLogEnabled = merged.eventLogEnabled !== false;
+      merged.efficientBackgroundMode = merged.efficientBackgroundMode !== false;
+      for (const [key, fallback] of [['testHistoryLimit', 20], ['eventLogLimit', 200], ['hostsBackupLimit', 5]]) {
+        const value = Number(merged[key]);
+        merged[key] = Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+      }
       if (typeof merged.skippedZapretVersion !== 'string') merged.skippedZapretVersion = null;
       if (!path.isAbsolute(merged.zapretDir)) {
         merged.zapretDir = path.resolve(REPO_ROOT, merged.zapretDir);
@@ -201,7 +293,7 @@ export function saveSettings(partial) {
   if (partial.zapretDir) {
     next.zapretDir = path.resolve(REPO_ROOT, partial.zapretDir);
   }
-  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(next, null, 2), 'utf8');
+  atomicWriteFileSync(SETTINGS_PATH, JSON.stringify(next, null, 2), 'utf8');
   return next;
 }
 
@@ -209,7 +301,7 @@ function writeCrlfFile(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const trimmedEnd = normalized.endsWith('\n') ? normalized : normalized + '\n';
-  fs.writeFileSync(filePath, trimmedEnd.replace(/\n/g, '\r\n'), 'utf8');
+  atomicWriteFileSync(filePath, trimmedEnd.replace(/\n/g, '\r\n'), 'utf8');
 }
 
 function loadProblemFixConfig() {
@@ -229,7 +321,7 @@ function loadProblemFixConfig() {
 
 function saveProblemFixConfig(config) {
   ensureDirs();
-  fs.writeFileSync(PROBLEM_FIXES_PATH, JSON.stringify(config, null, 2), 'utf8');
+  atomicWriteFileSync(PROBLEM_FIXES_PATH, JSON.stringify(config, null, 2), 'utf8');
 }
 
 function readMeaningfulLines(filePath) {
@@ -2318,7 +2410,7 @@ function buildSnapshotFromZapret(zapretDir, strategyFallback) {
 
 function writeProfilesRaw(profiles) {
   ensureDirs();
-  fs.writeFileSync(PROFILES_PATH, JSON.stringify(profiles, null, 2), 'utf8');
+  atomicWriteFileSync(PROFILES_PATH, JSON.stringify(profiles, null, 2), 'utf8');
 }
 
 export function readProfiles(zapretDir) {
@@ -2910,6 +3002,10 @@ export function importFullConfig(zapretDir, bundle) {
       'autoCheckUpdates',
       'showWinwsConsole',
       'showBestStrategyCards',
+      'onboardingCompleted',
+      'trackStrategyHistory',
+      'eventLogEnabled',
+      'efficientBackgroundMode',
       'developerMode',
     ];
     for (const k of boolKeys) {
@@ -2918,8 +3014,14 @@ export function importFullConfig(zapretDir, bundle) {
     if (bundle.settings.connectLayout === 'split' || bundle.settings.connectLayout === 'stacked') {
       allowedPatch.connectLayout = bundle.settings.connectLayout;
     }
-    if (bundle.settings.theme === 'dark' || bundle.settings.theme === 'light') {
+    if (['dark', 'light', 'system'].includes(bundle.settings.theme)) {
       allowedPatch.theme = bundle.settings.theme;
+    }
+    if (['compact', 'standard', 'comfortable'].includes(bundle.settings.density)) {
+      allowedPatch.density = bundle.settings.density;
+    }
+    for (const key of ['testHistoryLimit', 'eventLogLimit', 'hostsBackupLimit']) {
+      if (Number.isFinite(Number(bundle.settings[key])) && Number(bundle.settings[key]) >= 0) allowedPatch[key] = Math.floor(Number(bundle.settings[key]));
     }
     if (['blue', 'violet', 'green', 'orange', 'red', 'yellow'].includes(bundle.settings.accent)) {
       allowedPatch.accent = bundle.settings.accent;

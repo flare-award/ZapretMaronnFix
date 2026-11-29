@@ -560,7 +560,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
             const isSelected = settings.selectedStrategy === s.fileName;
             const isRunningThis = runtime.running && runtime.activeStrategy === s.fileName;
             const isFav = favoritesSet.has(s.fileName);
-            const m = metricsLookup.get(s.fileName.toLowerCase());
+            const m = settings.trackStrategyHistory !== false ? metricsLookup.get(s.fileName.toLowerCase()) : undefined;
             const goalStat = getGoalMetrics(m, goal);
             const fullStrategyName = stripBatExtension(s.fileName);
 
@@ -597,6 +597,9 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
                     )}
                   </div>
                   {devMode && <div className="strategy-engine">{s.engineSummary}</div>}
+                  {m && activeReport?.timestamp && (
+                    <div className="strategy-engine">Последняя проверка: {m.overallScore}% · {new Date(activeReport.timestamp).toLocaleDateString('ru-RU')}</div>
+                  )}
                 </div>
 
                 {devMode && m && (

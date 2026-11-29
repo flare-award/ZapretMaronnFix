@@ -278,11 +278,13 @@ namespace ZapretControlHost
         private int pollingStateFlag;
         private string currentTooltipText = string.Empty;
         private TraySnapshot latestTraySnapshot;
+        private readonly bool efficientBackgroundMode;
 
         public TrayHostContext(bool startMinimized, int preferredPort, bool waitForPreferredPort)
         {
             uiSync = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             repoRoot = ResolveRepoRoot();
+            efficientBackgroundMode = ReadBooleanSetting("efficientBackgroundMode", true);
             port = FindAvailablePort(preferredPort, waitForPreferredPort);
 
             LoadBrandIcons(repoRoot, out smallIcon, out largeIcon);
@@ -374,7 +376,8 @@ namespace ZapretControlHost
             }
 
             tickCounter++;
-            if (tickCounter % 3 == 0)
+            int refreshDivider = efficientBackgroundMode && hWnd == IntPtr.Zero ? 10 : 3;
+            if (tickCounter % refreshDivider == 0)
             {
                 RefreshTrayVisualStateAsync();
             }
@@ -476,6 +479,22 @@ namespace ZapretControlHost
             long hrs = mins / 60L;
             long remMins = mins % 60L;
             return hrs.ToString() + "ч " + remMins.ToString() + "м";
+        }
+
+        private bool ReadBooleanSetting(string key, bool fallback)
+        {
+            try
+            {
+                string settingsPath = Path.Combine(repoRoot, "app", "data", "settings.json");
+                if (File.Exists(settingsPath))
+                {
+                    string raw = File.ReadAllText(settingsPath, Encoding.UTF8);
+                    Match m = Regex.Match(raw, "\"" + Regex.Escape(key) + "\"\s*:\s*(true|false)", RegexOptions.IgnoreCase);
+                    if (m.Success) return string.Equals(m.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch {}
+            return fallback;
         }
 
         private bool ReadMinimizeToTrayOnClose()
@@ -823,8 +842,10 @@ namespace ZapretControlHost
             }
         }
 
-        private static string FindExecutableInPath(string exeName)
+        private string FindExecutableInPath(string exeName)
         {
+            string bundled = Path.Combine(repoRoot, "runtime", exeName);
+            if (File.Exists(bundled)) return bundled;
             string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
             foreach (string dir in pathEnv.Split(';'))
             {

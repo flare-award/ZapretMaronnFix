@@ -1,0 +1,36 @@
+name: Quality
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - run: npx tsc --noEmit
+        working-directory: app
+      - run: npm run test:release
+        working-directory: app
+      - name: Validate server modules
+        shell: pwsh
+        run: |
+          node --check app/server/index.mjs
+          node --check app/server/zapretAdapter.mjs
+          node --check app/server/runnerAndTester.mjs
+          node --check app/server/appUpdater.mjs
+      - name: Validate PowerShell
+        shell: powershell
+        run: $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'app/host/NativeServer.ps1'), [ref]$null, [ref]$errors); if ($errors.Count) { $errors | Format-List; exit 1 }
+      - name: Compile native launcher
+        shell: cmd
+        run: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /win32icon:app\host\app.ico /out:ZapretControl.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll app\host\ZapretControl.cs

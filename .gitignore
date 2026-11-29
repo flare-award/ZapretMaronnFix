@@ -10,6 +10,9 @@ app/data/steam-speed-history.json
 app/data/steam-speed-stop.flag
 app/data/problem-fixes.json
 app/data/last-update.log
+app/data/events.ndjson
+app/data/hosts-backups/
+app/data/update-rollback/
 app/data/staging-update/
 app/data/window-profile/
 app/data/ui-window-v2/

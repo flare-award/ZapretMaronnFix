@@ -14,6 +14,8 @@ import {
   Save,
   LayoutPanelLeft,
   Sparkles,
+  Search,
+  Info,
 } from 'lucide-react';
 import { api } from '../api';
 import { ModalBackdrop } from '../components/ModalBackdrop';
@@ -25,6 +27,7 @@ import type {
 } from '../types';
 
 interface UpdatesSettingsViewProps {
+  mode?: 'settings' | 'about';
   state: FullAppState;
   updateInfo: UpdateCheckResult | null;
   checkingUpdate: boolean;
@@ -52,6 +55,7 @@ function formatRuDate(iso: string | null): string {
 }
 
 export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
+  mode = 'settings',
   state,
   updateInfo,
   checkingUpdate,
@@ -70,6 +74,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   const [downloadingZapretZip, setDownloadingZapretZip] = useState<boolean>(false);
   const [installingAppUpdate, setInstallingAppUpdate] = useState<boolean>(false);
   const [installPhaseText, setInstallPhaseText] = useState<string>('');
+  const [settingsQuery, setSettingsQuery] = useState<string>('');
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const configImportRef = useRef<HTMLInputElement | null>(null);
 
@@ -194,6 +199,19 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
           window.location.replace(`${window.location.pathname}?updated=${Date.now()}`);
         }, 450);
       }
+    } catch (err) {
+      setInstallingAppUpdate(false);
+      onNotify(err instanceof Error ? err.message : String(err), true);
+    }
+  };
+
+  const handleRollbackUpdate = async () => {
+    const prevBootId = state.serverBootId;
+    setInstallingAppUpdate(true);
+    setInstallPhaseText('Восстановление предыдущей версии...');
+    try {
+      await api.rollbackAppUpdate();
+      waitForRestartAndReload(prevBootId, state.appUpdateState?.installedSha || null);
     } catch (err) {
       setInstallingAppUpdate(false);
       onNotify(err instanceof Error ? err.message : String(err), true);
@@ -328,11 +346,28 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
       title: 'Проверять обновления при запуске',
       desc: 'Фоновая проверка новых версий программы и Zapret',
     },
+    {
+      key: 'trackStrategyHistory',
+      title: 'История работоспособности стратегий',
+      desc: 'Показывает последний реальный результат и дату проверки; включено по умолчанию',
+    },
+    {
+      key: 'eventLogEnabled',
+      title: 'Журнал событий',
+      desc: 'Записывает только важные действия без постоянного опроса и фоновой нагрузки',
+    },
+    {
+      key: 'efficientBackgroundMode',
+      title: 'Экономный фоновый режим',
+      desc: 'Снижает частоту второстепенных обновлений, когда окно находится в трее',
+    },
   ];
 
   const isClassicStackedLayout = settings.connectLayout === 'stacked';
   const showBestCards = settings.showBestStrategyCards !== false;
   const developerMode = Boolean(settings.developerMode);
+  const query = settingsQuery.trim().toLocaleLowerCase('ru-RU');
+  const sectionMatches = (terms: string) => !query || terms.toLocaleLowerCase('ru-RU').includes(query);
 
   const localBuildLabel =
     appUpdateInfo?.currentShortSha || appUpdateState?.installedShortSha
@@ -341,6 +376,19 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
   return (
     <div className="content-container">
+      {mode === 'settings' && (
+        <div className="input-wrap" style={{ maxWidth: 520 }}>
+          <Search size={14} className="input-icon" />
+          <input className="m3-input with-icon" value={settingsQuery} onChange={(e) => setSettingsQuery(e.target.value)} placeholder="Поиск по настройкам..." />
+        </div>
+      )}
+
+      {mode === 'about' && (
+        <>
+          <div className="m3-card-compact" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="brand-mark"><Info size={18} /></div>
+            <div><div style={{ fontWeight: 650 }}>Zapret Control 1.0.0</div><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Релизная версия · управление Zapret без установки службы</div></div>
+          </div>
       {/* 1. Self-Update Card for Zapret Control Program */}
       <div className="m3-card">
         <div
@@ -488,6 +536,13 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
             >
               <Download size={14} />
               Переустановить с GitHub
+            </button>
+          )}
+
+          {state.rollbackInfo?.available && (
+            <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
+              <RotateCcw size={14} />
+              Вернуться к предыдущей версии
             </button>
           )}
 
@@ -673,8 +728,13 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
         )}
       </div>
 
+        </>
+      )}
+
+      {mode === 'settings' && (
+        <>
       {/* 3. Interface & Display Settings */}
-      <div className="m3-card">
+      <div className="m3-card" style={{ display: sectionMatches('интерфейс тема светлая тёмная системная акцент цвет масштаб компактный стандартный увеличенный карточки стратегии разработчик') ? undefined : 'none' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
           <div className="brand-mark">
             <LayoutPanelLeft size={18} />
@@ -689,10 +749,22 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
               <div className="m3-switch-desc">Тёмная используется по умолчанию</div>
             </div>
             <div className="chip-row">
-              {(['dark', 'light'] as const).map((theme) => (
+              {([['dark', 'Тёмная'], ['light', 'Светлая'], ['system', 'Системная']] as const).map(([theme, label]) => (
                 <button key={theme} type="button" className={`m3-chip ${settings.theme === theme ? 'selected' : ''}`} onClick={() => onUpdateSettings({ theme })}>
-                  {theme === 'dark' ? 'Тёмная' : 'Светлая'}
+                  {label}
                 </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="m3-switch-row">
+            <div className="m3-switch-info">
+              <div className="m3-switch-title">Масштаб интерфейса</div>
+              <div className="m3-switch-desc">Компактное, стандартное или увеличенное отображение</div>
+            </div>
+            <div className="chip-row">
+              {([['compact', 'Компактный'], ['standard', 'Стандартный'], ['comfortable', 'Увеличенный']] as const).map(([density, label]) => (
+                <button key={density} type="button" className={`m3-chip ${settings.density === density ? 'selected' : ''}`} onClick={() => onUpdateSettings({ density })}>{label}</button>
               ))}
             </div>
           </div>
@@ -776,7 +848,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
       </div>
 
       {/* 4. Program Startup & Behavior Settings */}
-      <div className="m3-card">
+      <div className="m3-card" style={{ display: sectionMatches('автозапуск поведение трей запуск стратегия обновления история журнал фон') ? undefined : 'none' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
           <div className="brand-mark">
             <Settings2 size={18} />
@@ -809,7 +881,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
       </div>
 
       {/* 5. Zapret Folder & Full Configuration Backup / Restore (#11) */}
-      <div className="m3-card">
+      <div className="m3-card" style={{ display: sectionMatches('папка zapret резервные копии экспорт импорт восстановить история отчёты хранение') ? undefined : 'none' }}>
         <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: '4px' }}>
           Папка Zapret и резервные копии
         </div>
@@ -838,6 +910,27 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
             <FolderOpen size={14} />
             Открыть папку
           </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 9, marginBottom: 12 }}>
+          <label className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
+            <span style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>Отчёты тестирования</span>
+            <select className="m3-input" style={{ width: '100%' }} value={settings.testHistoryLimit} onChange={(e) => onUpdateSettings({ testHistoryLimit: Number(e.target.value) })}>
+              <option value={10}>Последние 10</option><option value={20}>Последние 20</option><option value={50}>Последние 50</option><option value={0}>Неограниченно</option>
+            </select>
+          </label>
+          <label className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
+            <span style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>Записи журнала</span>
+            <select className="m3-input" style={{ width: '100%' }} value={settings.eventLogLimit} onChange={(e) => onUpdateSettings({ eventLogLimit: Number(e.target.value) })}>
+              <option value={100}>Последние 100</option><option value={200}>Последние 200</option><option value={500}>Последние 500</option><option value={0}>Неограниченно</option>
+            </select>
+          </label>
+          <label className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
+            <span style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>Копии системного Hosts</span>
+            <select className="m3-input" style={{ width: '100%' }} value={settings.hostsBackupLimit} onChange={(e) => onUpdateSettings({ hostsBackupLimit: Number(e.target.value) })}>
+              <option value={3}>Последние 3</option><option value={5}>Последние 5</option><option value={10}>Последние 10</option><option value={0}>Неограниченно</option>
+            </select>
+          </label>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -875,8 +968,11 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
         </div>
       </div>
 
+        </>
+      )}
+
       {/* Modal Overlay while Installing Self-Update */}
-      {installingAppUpdate && (
+      {mode === 'about' && installingAppUpdate && (
         <ModalBackdrop>
           <div
             className="modal-panel"

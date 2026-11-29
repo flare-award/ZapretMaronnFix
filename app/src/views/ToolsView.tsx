@@ -9,6 +9,8 @@ import {
   ShieldAlert,
   Search,
   Plus,
+  PackageCheck,
+  ScrollText,
 } from 'lucide-react';
 import { api } from '../api';
 import type {
@@ -27,6 +29,9 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
   const [checks, setChecks] = useState<DiagnosticCheck[]>([]);
   const [loadingDiag, setLoadingDiag] = useState<boolean>(false);
   const [toolBusy, setToolBusy] = useState<boolean>(false);
+  const [integrityItems, setIntegrityItems] = useState<Array<{ path: string; label: string; essential: boolean; exists: boolean }> | null>(null);
+  const [selectedRestore, setSelectedRestore] = useState<string[]>([]);
+  const [events, setEvents] = useState<Array<{ at: string; type: string; message: string }> | null>(null);
 
   // Site availability & list check (#5)
   const [siteInput, setSiteInput] = useState<string>('');
@@ -112,6 +117,31 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
     } finally {
       setToolBusy(false);
     }
+  };
+
+  const handleIntegrityScan = async () => {
+    setToolBusy(true);
+    try {
+      const result = await api.getIntegrity();
+      setIntegrityItems(result.items);
+      setSelectedRestore(result.items.filter((item) => !item.exists && item.essential).map((item) => item.path));
+    } catch (err) { onNotify(err instanceof Error ? err.message : String(err), true); }
+    finally { setToolBusy(false); }
+  };
+
+  const handleIntegrityRestore = async () => {
+    setToolBusy(true);
+    try {
+      const result = await api.restoreIntegrity(selectedRestore);
+      setIntegrityItems(result.items); setSelectedRestore([]);
+      onNotify(`Восстановлено компонентов: ${result.restored.length}`);
+    } catch (err) { onNotify(err instanceof Error ? err.message : String(err), true); }
+    finally { setToolBusy(false); }
+  };
+
+  const handleLoadEvents = async () => {
+    try { setEvents((await api.getEventLog()).events); }
+    catch (err) { onNotify(err instanceof Error ? err.message : String(err), true); }
   };
 
   const handleClearDiscord = async () => {
@@ -314,6 +344,31 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
           </button>
         </div>
 
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+        <div className="m3-card-compact">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><PackageCheck size={18} color="var(--m3-primary)" /><div><strong>Целостность установки</strong><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Проверяется только вручную и ничего не восстанавливает без выбора</div></div></div>
+            <button className="btn btn-surface" disabled={toolBusy} onClick={handleIntegrityScan}>Проверить</button>
+          </div>
+          {integrityItems && (
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {integrityItems.filter((item) => !item.exists).length === 0 ? <div className="score-pill good">Все основные компоненты на месте</div> : integrityItems.filter((item) => !item.exists).map((item) => (
+                <label key={item.path} className="integrity-row"><input type="checkbox" checked={selectedRestore.includes(item.path)} onChange={(event) => setSelectedRestore((current) => event.target.checked ? [...current, item.path] : current.filter((path) => path !== item.path))} /><span>{item.label}</span><small>{item.essential ? 'обязательный' : 'необязательный'}</small></label>
+              ))}
+              {selectedRestore.length > 0 && <button className="btn btn-tonal" disabled={toolBusy} onClick={handleIntegrityRestore}>Восстановить выбранное ({selectedRestore.length})</button>}
+            </div>
+          )}
+        </div>
+
+        <div className="m3-card-compact">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><ScrollText size={18} color="var(--m3-primary)" /><div><strong>Журнал событий</strong><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Загружается только при открытии</div></div></div>
+            <button className="btn btn-surface" onClick={handleLoadEvents}>{events ? 'Обновить' : 'Открыть'}</button>
+          </div>
+          {events && <div className="event-log-list">{events.length === 0 ? <span>Событий пока нет</span> : events.slice(0, 30).map((event, index) => <div key={`${event.at}-${index}`}><time>{new Date(event.at).toLocaleString('ru-RU')}</time><span>{event.message}</span></div>)}</div>}
+        </div>
       </div>
 
       {/* 3. System & Conflict Diagnostics (#13) */}

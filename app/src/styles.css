@@ -43,6 +43,10 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
+:root[data-density='compact'] { --ui-density-scale: 0.92; }
+:root[data-density='standard'] { --ui-density-scale: 1; }
+:root[data-density='comfortable'] { --ui-density-scale: 1.08; }
+
 :root[data-theme='light'] {
   color-scheme: light;
   --m3-bg: #f5f6fa;
@@ -103,7 +107,7 @@ body,
   background: var(--m3-bg);
   color: var(--m3-text);
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--ui-density-scale, 1));
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -143,6 +147,9 @@ pre,
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.22);
 }
+
+.integrity-row{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;padding:7px 9px;border-radius:9px;background:var(--m3-surface-low);font-size:12px}.integrity-row small{color:var(--m3-text-muted)}.event-log-list{margin-top:10;max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:5px}.event-log-list>div{display:grid;grid-template-columns:145px 1fr;gap:8px;padding:6px 8px;border-radius:8px;background:var(--m3-surface-low);font-size:11.5px}.event-log-list time{color:var(--m3-text-muted)}
+.target-set-pill{display:inline-flex;align-items:center;border:1px solid var(--m3-outline);border-radius:999px;background:var(--m3-surface-low);overflow:hidden}.target-set-pill button{height:27px;border:0;background:transparent;color:var(--m3-text-secondary);padding:0 9px;cursor:pointer}.target-set-pill button+button{padding:0 7px;border-left:1px solid var(--m3-outline)}.target-set-pill button:hover{background:var(--m3-surface-high);color:var(--m3-text)}
 
 /* Main Desktop Shell */
 .app-shell {
