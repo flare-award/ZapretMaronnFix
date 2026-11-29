@@ -489,7 +489,7 @@ namespace ZapretControlHost
                 if (File.Exists(settingsPath))
                 {
                     string raw = File.ReadAllText(settingsPath, Encoding.UTF8);
-                    Match m = Regex.Match(raw, "\"" + Regex.Escape(key) + "\"\s*:\s*(true|false)", RegexOptions.IgnoreCase);
+                    Match m = Regex.Match(raw, "\"" + Regex.Escape(key) + "\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase);
                     if (m.Success) return string.Equals(m.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
                 }
             }
