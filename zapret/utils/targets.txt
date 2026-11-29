@@ -1,3 +1,12 @@
+# targets.txt - endpoint list for zapret.ps1 tests
+#
+# Format:
+#   KeyName = "https://host..."   -> Runs HTTP/TLS checks + ping
+#   KeyName = "PING:1.2.3.4"       -> Ping only
+#
+# Keys must be a single word (letters/digits/underscore), because the
+# script parses them as simple identifiers. You can add or remove lines.
+
 ### Discord
 DiscordMain           = "https://discord.com"
 DiscordGateway        = "https://gateway.discord.gg"
@@ -17,10 +26,6 @@ GoogleGstatic         = "https://www.gstatic.com"
 ### Cloudflare
 CloudflareWeb         = "https://www.cloudflare.com"
 CloudflareCDN         = "https://cdnjs.cloudflare.com"
-
-### GitHub
-GitHubMain            = "https://github.com"
-GitHubAPI             = "https://api.github.com"
 
 ### Public DNS (PING-only)
 CloudflareDNS1111     = "PING:1.1.1.1"
