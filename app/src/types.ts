@@ -266,6 +266,9 @@ export interface AppProgramUpdateResult {
   commitMessage: string;
   changedFilesCount: number;
   updateAvailable: boolean;
+  releaseVersion?: string | null;
+  releaseDate?: string | null;
+  releaseNotes?: string[];
   htmlUrl: string;
   checkedAt: string;
 }

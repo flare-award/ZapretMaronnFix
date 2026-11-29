@@ -10,13 +10,10 @@ import {
   Settings2,
   CheckCircle2,
   ArrowUpCircle,
-  Calendar,
   Save,
   LayoutPanelLeft,
-  Sparkles,
   Search,
   Info,
-  BookOpen,
 } from 'lucide-react';
 import { api } from '../api';
 import { ModalBackdrop } from '../components/ModalBackdrop';
@@ -40,19 +37,6 @@ interface UpdatesSettingsViewProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onStateUpdated: (nextState: FullAppState) => void;
   onNotify: (msg: string, isError?: boolean) => void;
-}
-
-function formatRuDate(iso: string | null): string {
-  if (!iso) return 'Неизвестно';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('ru-RU', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
@@ -374,6 +358,14 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
     appUpdateInfo?.currentShortSha || appUpdateState?.installedShortSha
       ? `#${appUpdateInfo?.currentShortSha || appUpdateState?.installedShortSha}`
       : 'Локальная';
+  const localChangelog = (state.changelog || [])[0] || null;
+  const latestAppChanges = appUpdateInfo?.updateAvailable && appUpdateInfo.releaseNotes?.length
+    ? {
+        version: appUpdateInfo.releaseVersion || 'новой сборки',
+        date: appUpdateInfo.releaseDate || null,
+        changes: appUpdateInfo.releaseNotes,
+      }
+    : localChangelog;
 
   return (
     <div className="content-container">
@@ -386,387 +378,123 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
       {mode === 'about' && (
         <>
-          <div className="m3-card-compact" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="brand-mark"><Info size={18} /></div>
-            <div><div style={{ fontWeight: 650 }}>Zapret Control 1.1.0</div><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Релизная версия · управление Zapret без установки службы</div></div>
-          </div>
-      {/* 1. Self-Update Card for Zapret Control Program */}
-      <div className="m3-card">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            marginBottom: '16px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
-            <div className="brand-mark">
-              {appUpdateInfo?.updateAvailable ? (
-                <ArrowUpCircle size={19} />
-              ) : (
-                <Sparkles size={18} />
-              )}
+          <div className="m3-card about-hero">
+            <div className="about-hero-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <div className="brand-mark">
+                  {appUpdateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <Info size={18} />}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control 1.1.1</div>
+                  <div className="about-status-line">
+                    {appUpdateInfo
+                      ? appUpdateInfo.updateAvailable
+                        ? `Доступно обновление · #${appUpdateInfo.latestShortSha}`
+                        : `Установлена актуальная сборка · ${localBuildLabel}`
+                      : 'Управление Zapret без установки службы'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="about-actions">
+                {appUpdateInfo?.updateAvailable && (
+                  <button type="button" className="btn btn-primary" disabled={installingAppUpdate || checkingAppUpdate} onClick={handleInstallFromGitHub}>
+                    <Download size={14} />
+                    Обновить
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={appUpdateInfo?.updateAvailable ? 'btn btn-surface' : 'btn btn-tonal'}
+                  disabled={checkingAppUpdate || installingAppUpdate}
+                  onClick={onCheckAppUpdate}
+                >
+                  <RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />
+                  {checkingAppUpdate ? 'Проверка...' : 'Проверить'}
+                </button>
+              </div>
             </div>
-            <div style={{ fontSize: '15.5px', fontWeight: 600 }}>Обновление программы Zapret Control</div>
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            {appUpdateInfo?.updateAvailable && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={installingAppUpdate || checkingAppUpdate}
-                onClick={handleInstallFromGitHub}
-              >
-                <Download size={14} />
-                Скачать, обновить и перезапустить
-              </button>
-            )}
-
-            <button
-              type="button"
-              className={appUpdateInfo?.updateAvailable ? 'btn btn-surface' : 'btn btn-primary'}
-              disabled={checkingAppUpdate || installingAppUpdate}
-              onClick={onCheckAppUpdate}
-            >
-              <RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />
-              {checkingAppUpdate ? 'Проверка...' : 'Проверить обновление'}
-            </button>
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '12px',
-            marginBottom: '14px',
-          }}
-        >
-          <div className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)' }}>Установленная сборка</div>
-            <div className="mono" style={{ fontSize: '19px', fontWeight: 700, marginTop: '4px' }}>
-              {localBuildLabel}
-            </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--m3-text-muted)', marginTop: '4px' }}>
-              Профили и списки сохраняются
-            </div>
-          </div>
-
-          <div className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)' }}>На GitHub</div>
-            <div
-              className="mono"
-              style={{
-                fontSize: '19px',
-                fontWeight: 700,
-                marginTop: '4px',
-                color: appUpdateInfo
-                  ? appUpdateInfo.updateAvailable
-                    ? 'var(--m3-warn)'
-                    : 'var(--m3-success)'
-                  : 'var(--m3-text)',
-              }}
-            >
-              {appUpdateInfo ? `#${appUpdateInfo.latestShortSha}` : 'Не проверено'}
-            </div>
-            <div
-              style={{
-                fontSize: '11.5px',
-                color: 'var(--m3-text-muted)',
-                marginTop: '4px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {appUpdateInfo
-                ? appUpdateInfo.updateAvailable
-                  ? `Доступно обновление (${appUpdateInfo.changedFilesCount})`
-                  : 'Актуальная версия'
-                : 'flare-award/ZapretMaronnFix'}
-            </div>
-          </div>
-
-          <div className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <div
-              style={{
-                fontSize: '12px',
-                color: 'var(--m3-text-secondary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <Calendar size={13} />
-              Дата сборки
-            </div>
-            <div style={{ fontSize: '14.5px', fontWeight: 600, marginTop: '7px' }}>
-              {appUpdateInfo
-                ? formatRuDate(appUpdateInfo.publishedAt)
-                : appUpdateState?.commitDate
-                  ? formatRuDate(appUpdateState.commitDate)
-                  : 'Не проверено'}
-            </div>
-            <div
-              style={{
-                fontSize: '11.5px',
-                color: 'var(--m3-text-muted)',
-                marginTop: '5px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-              title={appUpdateInfo?.commitMessage || appUpdateState?.commitMessage || ''}
-            >
-              {appUpdateInfo?.commitMessage || appUpdateState?.commitMessage || 'Готово к проверке'}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {!appUpdateInfo?.updateAvailable && (
-            <button
-              type="button"
-              className="btn btn-tonal"
-              disabled={installingAppUpdate || checkingAppUpdate}
-              onClick={handleInstallFromGitHub}
-            >
-              <Download size={14} />
-              Переустановить с GitHub
-            </button>
-          )}
-
-          {state.rollbackInfo?.available && (
-            <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
-              <RotateCcw size={14} />
-              Вернуться к предыдущей версии
-            </button>
-          )}
-
-          <input
-            ref={zipInputRef}
-            type="file"
-            accept=".zip,application/zip"
-            style={{ display: 'none' }}
-            onChange={handleZipFileSelected}
-          />
-          <button
-            type="button"
-            className="btn btn-surface"
-            disabled={installingAppUpdate}
-            onClick={() => zipInputRef.current?.click()}
-          >
-            <Archive size={14} />
-            Обновить из ZIP
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-surface"
-            onClick={() =>
-              handleOpenExternal(
-                'https://github.com/flare-award/ZapretMaronnFix/tree/arena/9383b414-zapretmaronnfix'
-              )
-            }
-          >
-            <ExternalLink size={14} />
-            GitHub
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Zapret Control changelog */}
-      <div className="m3-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '11px', marginBottom: '14px' }}>
-          <div className="brand-mark"><BookOpen size={18} /></div>
-          <div>
-            <div style={{ fontSize: '15.5px', fontWeight: 600 }}>История изменений Zapret Control</div>
-            <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)', marginTop: 2 }}>
-              Кратко о новых возможностях и исправлениях в каждой версии
-            </div>
-          </div>
-        </div>
-
-        {(state.changelog || []).length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {(state.changelog || []).map((entry, index) => (
-              <details
-                key={`${entry.version}-${entry.date || index}`}
-                open={index === 0}
-                className="m3-card-compact"
-                style={{ background: 'var(--m3-surface-low)' }}
-              >
-                <summary style={{ cursor: 'pointer', fontWeight: 650, userSelect: 'none' }}>
-                  Версия {entry.version}
-                  {entry.date ? ` · ${new Date(`${entry.date}T00:00:00`).toLocaleDateString('ru-RU')}` : ''}
-                </summary>
-                <ul style={{ margin: '10px 0 0', paddingLeft: 20, color: 'var(--m3-text-secondary)', lineHeight: 1.55 }}>
-                  {entry.changes.map((change, changeIndex) => (
-                    <li key={changeIndex} style={{ marginTop: changeIndex === 0 ? 0 : 5 }}>{change}</li>
-                  ))}
+            {latestAppChanges && (
+              <div className="latest-changes">
+                <div className="latest-changes-title">
+                  Что нового в версии {latestAppChanges.version}
+                  {latestAppChanges.date
+                    ? ` · ${new Date(`${latestAppChanges.date}T00:00:00`).toLocaleDateString('ru-RU')}`
+                    : ''}
+                </div>
+                <ul>
+                  {latestAppChanges.changes.slice(0, 3).map((change, index) => <li key={index}>{change}</li>)}
                 </ul>
-              </details>
-            ))}
-          </div>
-        ) : (
-          <div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>История изменений пока недоступна.</div>
-        )}
-      </div>
-
-      {/* 3. Zapret Versions & Update Checker */}
-      <div className="m3-card">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            marginBottom: '16px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
-            <div className="brand-mark">
-              {updateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <CheckCircle2 size={19} />}
-            </div>
-            <div style={{ fontSize: '15.5px', fontWeight: 600 }}>Версии Zapret и проверка обновлений</div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            {updateInfo?.updateAvailable && (
-              <button
-                type="button"
-                className="btn btn-surface"
-                onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}
-              >
-                <CheckCircle2 size={14} />
-                Пропустить обновление
-              </button>
+              </div>
             )}
-            <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}>
-              <RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />
-              {checkingUpdate ? 'Проверка...' : 'Проверить обновление'}
-            </button>
-          </div>
-        </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '12px',
-            marginBottom: '14px',
-          }}
-        >
-          <div className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)' }}>Текущая версия</div>
-            <div className="mono" style={{ fontSize: '20px', fontWeight: 700, marginTop: '4px' }}>
-              v{zapretInfo.localVersion}
-            </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--m3-text-muted)', marginTop: '4px' }}>
-              Стратегий: {zapretInfo.strategyCount}
+            <div className="about-secondary-actions">
+              {state.rollbackInfo?.available && (
+                <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
+                  <RotateCcw size={14} />
+                  Откатить обновление
+                </button>
+              )}
+              <input ref={zipInputRef} type="file" accept=".zip,application/zip" style={{ display: 'none' }} onChange={handleZipFileSelected} />
+              <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={() => zipInputRef.current?.click()}>
+                <Archive size={14} />
+                Обновить из ZIP
+              </button>
+              <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/flare-award/ZapretMaronnFix/releases')}>
+                <ExternalLink size={14} />
+                Релизы
+              </button>
             </div>
           </div>
 
-          <div className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)' }}>Последний релиз</div>
-            <div
-              className="mono"
-              style={{
-                fontSize: '20px',
-                fontWeight: 700,
-                marginTop: '4px',
-                color: updateInfo?.updateAvailable ? 'var(--m3-warn)' : 'var(--m3-success)',
-              }}
-            >
-              {updateInfo ? `v${updateInfo.latestVersion}` : 'Не проверено'}
+          <div className="m3-card about-update-card">
+            <div className="about-update-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                <div className="brand-mark">
+                  {updateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <CheckCircle2 size={19} />}
+                </div>
+                <div>
+                  <div style={{ fontSize: 15.5, fontWeight: 600 }}>Компоненты Zapret</div>
+                  <div className="about-status-line">
+                    Установлено v{zapretInfo.localVersion}
+                    {updateInfo ? ` · последний релиз v${updateInfo.latestVersion}` : ` · стратегий: ${zapretInfo.strategyCount}`}
+                  </div>
+                </div>
+              </div>
+
+              <div className="about-actions">
+                {updateInfo?.updateAvailable && (
+                  <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}>
+                    <CheckCircle2 size={14} />
+                    Пропустить
+                  </button>
+                )}
+                <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}>
+                  <RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />
+                  {checkingUpdate ? 'Проверка...' : 'Проверить'}
+                </button>
+              </div>
             </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--m3-text-muted)', marginTop: '4px' }}>
-              {updateInfo
-                ? updateInfo.updateAvailable
-                  ? 'Доступна новая версия'
-                  : 'Установлена свежая сборка'
-                : 'Flowseal/zapret-discord-youtube'}
+
+            <div className="about-secondary-actions">
+              <button type="button" className="btn btn-tonal" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}>
+                <Download size={14} />
+                {downloadingZapretZip ? 'Загрузка...' : 'Скачать Zapret'}
+              </button>
+              <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}>
+                <ExternalLink size={14} />
+                Релизы Zapret
+              </button>
             </div>
+
+            {updateInfo?.releaseNotes && (
+              <div className="release-notes-compact">
+                <strong>{updateInfo.releaseName}</strong>
+                <div>{updateInfo.releaseNotes}</div>
+              </div>
+            )}
           </div>
-
-          <div className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <div
-              style={{
-                fontSize: '12px',
-                color: 'var(--m3-text-secondary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <Calendar size={13} />
-              Дата релиза
-            </div>
-            <div style={{ fontSize: '14.5px', fontWeight: 600, marginTop: '7px' }}>
-              {updateInfo ? formatRuDate(updateInfo.publishedAt) : 'Не проверено'}
-            </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--m3-text-muted)', marginTop: '5px' }}>
-              {updateInfo?.assetName || 'Официальный релиз'}
-            </div>
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '8px',
-            marginBottom: updateInfo?.releaseNotes ? '12px' : 0,
-          }}
-        >
-          <button
-            type="button"
-            className="btn btn-tonal"
-            disabled={downloadingZapretZip}
-            onClick={handleDownloadLatestZapret}
-          >
-            <Download size={14} />
-            {downloadingZapretZip ? 'Загрузка...' : 'Скачать релиз Zapret'}
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-surface"
-            onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}
-          >
-            <ExternalLink size={14} />
-            Релизы на GitHub
-          </button>
-        </div>
-
-        {updateInfo?.releaseNotes && (
-          <div
-            style={{
-              padding: '12px 14px',
-              borderRadius: '12px',
-              background: 'var(--m3-surface-lowest)',
-              border: '1px solid var(--m3-outline)',
-              fontSize: '12px',
-              color: 'var(--m3-text-secondary)',
-              whiteSpace: 'pre-wrap',
-              maxHeight: '150px',
-              overflowY: 'auto',
-              userSelect: 'text',
-            }}
-          >
-            <div style={{ fontWeight: 600, color: 'var(--m3-text)', marginBottom: '4px' }}>
-              {updateInfo.releaseName}:
-            </div>
-            {updateInfo.releaseNotes}
-          </div>
-        )}
-      </div>
-
         </>
       )}
 
@@ -799,7 +527,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
           <div className="m3-switch-row">
             <div className="m3-switch-info">
               <div className="m3-switch-title">Масштаб интерфейса</div>
-              <div className="m3-switch-desc">Компактное, стандартное или увеличенное отображение</div>
+              <div className="m3-switch-desc">Масштабирует весь интерфейс: текст, панели, кнопки и значки</div>
             </div>
             <div className="chip-row">
               {([['compact', 'Компактный'], ['standard', 'Стандартный'], ['comfortable', 'Увеличенный']] as const).map(([density, label]) => (

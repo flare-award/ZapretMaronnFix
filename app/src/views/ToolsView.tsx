@@ -11,6 +11,8 @@ import {
   Plus,
   PackageCheck,
   ScrollText,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { api } from '../api';
 import type {
@@ -32,6 +34,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
   const [integrityItems, setIntegrityItems] = useState<Array<{ path: string; label: string; essential: boolean; exists: boolean }> | null>(null);
   const [selectedRestore, setSelectedRestore] = useState<string[]>([]);
   const [events, setEvents] = useState<Array<{ at: string; type: string; message: string }> | null>(null);
+  const [eventsOpen, setEventsOpen] = useState<boolean>(false);
+  const [eventsLoading, setEventsLoading] = useState<boolean>(false);
 
   // Site availability & list check (#5)
   const [siteInput, setSiteInput] = useState<string>('');
@@ -140,8 +144,19 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
   };
 
   const handleLoadEvents = async () => {
+    setEventsLoading(true);
     try { setEvents((await api.getEventLog()).events); }
     catch (err) { onNotify(err instanceof Error ? err.message : String(err), true); }
+    finally { setEventsLoading(false); }
+  };
+
+  const handleToggleEvents = async () => {
+    if (eventsOpen) {
+      setEventsOpen(false);
+      return;
+    }
+    setEventsOpen(true);
+    if (events === null) await handleLoadEvents();
   };
 
   const handleClearDiscord = async () => {
@@ -346,7 +361,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
 
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
         <div className="m3-card-compact">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><PackageCheck size={18} color="var(--m3-primary)" /><div><strong>Целостность установки</strong><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Проверяется только вручную и ничего не восстанавливает без выбора</div></div></div>
@@ -362,12 +377,42 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
           )}
         </div>
 
-        <div className="m3-card-compact">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><ScrollText size={18} color="var(--m3-primary)" /><div><strong>Журнал событий</strong><div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Загружается только при открытии</div></div></div>
-            <button className="btn btn-surface" onClick={handleLoadEvents}>{events ? 'Обновить' : 'Открыть'}</button>
+        <div className={`m3-card-compact event-log-card ${eventsOpen ? 'open' : ''}`}>
+          <div className="event-log-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+              <ScrollText size={18} color="var(--m3-primary)" />
+              <div>
+                <strong>Журнал событий</strong>
+                <div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>Последние важные действия программы</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 7 }}>
+              {eventsOpen && (
+                <button type="button" className="btn btn-surface" disabled={eventsLoading} onClick={handleLoadEvents}>
+                  <RefreshCw size={14} className={eventsLoading ? 'spin-icon' : ''} />
+                  Обновить
+                </button>
+              )}
+              <button type="button" className="btn btn-surface" onClick={handleToggleEvents} aria-expanded={eventsOpen}>
+                {eventsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {eventsOpen ? 'Свернуть' : 'Открыть'}
+              </button>
+            </div>
           </div>
-          {events && <div className="event-log-list">{events.length === 0 ? <span>Событий пока нет</span> : events.slice(0, 30).map((event, index) => <div key={`${event.at}-${index}`}><time>{new Date(event.at).toLocaleString('ru-RU')}</time><span>{event.message}</span></div>)}</div>}
+          {eventsOpen && (
+            <div className="event-log-list">
+              {eventsLoading && events === null ? (
+                <div className="event-log-empty">Загрузка событий...</div>
+              ) : !events || events.length === 0 ? (
+                <div className="event-log-empty">Событий пока нет</div>
+              ) : events.slice(0, 30).map((event, index) => (
+                <div className="event-log-item" key={`${event.at}-${index}`}>
+                  <time>{new Date(event.at).toLocaleString('ru-RU')}</time>
+                  <span>{event.message}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

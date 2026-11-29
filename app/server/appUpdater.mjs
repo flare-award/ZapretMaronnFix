@@ -493,6 +493,27 @@ async function getOrFetchRemoteManifest(sha) {
   return manifest;
 }
 
+function readRemoteChangelogFromArchive(sha) {
+  try {
+    const archivePath = getCachedArchivePath(sha);
+    if (!fs.existsSync(archivePath)) return null;
+    const entry = iterateZipBuffer(fs.readFileSync(archivePath)).find((item) => item.relPath === 'CHANGELOG.md');
+    if (!entry) return null;
+    const section = entry.data.toString('utf8').split(/^##\s+/m).slice(1)[0];
+    if (!section) return null;
+    const [heading = '', ...lines] = section.split(/\r?\n/);
+    const match = heading.trim().match(/^(.+?)(?:\s+[—-]\s+(\d{4}-\d{2}-\d{2}))?$/);
+    const changes = lines
+      .map((line) => line.trim())
+      .filter((line) => /^[-*]\s+/.test(line))
+      .map((line) => line.replace(/^[-*]\s+/, ''));
+    if (!match?.[1] || changes.length === 0) return null;
+    return { version: match[1].trim(), date: match[2] || null, changes };
+  } catch {
+    return null;
+  }
+}
+
 async function detectLocalGitHead() {
   try {
     const gitDir = path.join(REPO_ROOT, '.git');
@@ -531,6 +552,7 @@ async function performProgramUpdateCheck() {
   }
 
   const manifest = await getOrFetchRemoteManifest(latest.sha);
+  const remoteChangelog = readRemoteChangelogFromArchive(latest.sha);
   let changedFilesCount = 0;
   const changedSample = [];
 
@@ -583,6 +605,9 @@ async function performProgramUpdateCheck() {
     changedFilesCount,
     changedSample,
     updateAvailable,
+    releaseVersion: remoteChangelog?.version || null,
+    releaseDate: remoteChangelog?.date || null,
+    releaseNotes: remoteChangelog?.changes || [],
     htmlUrl: APP_REPO_TREE_URL,
     checkedAt: new Date().toISOString(),
   };

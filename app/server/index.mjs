@@ -106,7 +106,7 @@ function readProgramChangelog() {
           .filter((line) => /^[-*]\s+/.test(line))
           .map((line) => line.replace(/^[-*]\s+/, '')),
       };
-    }).filter((entry) => entry.version && entry.changes.length > 0);
+    }).filter((entry) => entry.version && entry.changes.length > 0).slice(0, 1);
   } catch {
     return [];
   }
