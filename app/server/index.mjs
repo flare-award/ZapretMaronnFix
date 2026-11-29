@@ -113,7 +113,9 @@ function readProgramChangelog() {
 }
 
 const INTEGRITY_MANIFEST = [
-  { path: 'zapret/bin/winws2.exe', label: 'Движок winws2', essential: true },
+  { path: 'zapret/bin/winws2.exe', label: 'Новый движок winws2', essential: true },
+  { path: 'zapret/bin/winws.exe', label: 'Классический движок winws', essential: true },
+  { path: 'zapret/legacy/general.bat', label: 'Классические стратегии winws', essential: true },
   { path: 'zapret/bin/WinDivert.dll', label: 'Библиотека WinDivert', essential: true },
   { path: 'zapret/bin/WinDivert64.sys', label: 'Драйвер WinDivert', essential: true },
   { path: 'zapret/lua/blobs.lua', label: 'Lua: blobs', essential: true },
@@ -406,7 +408,21 @@ async function handleApi(req, res, pathname, urlObj) {
     }
     const body = await readJsonBody(req);
     const prev = loadSettings();
-    const updated = saveSettings(body);
+    let updated = saveSettings(body);
+    let engineAdjustedStrategy = false;
+    if (body.packetEngine) {
+      const compatible = readStrategies(updated.zapretDir, updated.packetEngine);
+      if (!compatible.some((item) => item.fileName === updated.selectedStrategy)) {
+        const fallback = compatible.find((item) => item.fileName === 'general (ALT11).bat') || compatible[0];
+        if (fallback) {
+          updated = saveSettings({ selectedStrategy: fallback.fileName });
+          engineAdjustedStrategy = true;
+        }
+      }
+      if (body.packetEngine !== prev.packetEngine) {
+        appendEventLog('engine', `Выбран движок ${updated.packetEngine}`);
+      }
+    }
     if (body.zapretDir && body.zapretDir !== prev.zapretDir) {
       setupZapretWatchers(updated.zapretDir);
     }
@@ -415,6 +431,9 @@ async function handleApi(req, res, pathname, urlObj) {
       if (updated.autoRestartOnFilterChange) {
         await restartIfRunning();
       }
+    } else if ((body.packetEngine && body.packetEngine !== prev.packetEngine) || engineAdjustedStrategy) {
+      syncCurrentStateToActiveProfile(updated.zapretDir);
+      await restartIfRunning();
     }
     if (body.launchOnWindowsStartup !== undefined || body.startMinimizedToTray !== undefined) {
       if (

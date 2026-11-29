@@ -30,6 +30,8 @@ function Get-AppSettings {
         theme = "dark"
         density = "standard"
         accent = "blue"
+        packetEngine = "winws2"
+        engineUpgradePromptSeen = $true
         skippedZapretVersion = $null
         onboardingCompleted = (Test-Path $SettingsFile)
         trackStrategyHistory = $true
@@ -50,8 +52,13 @@ function Get-AppSettings {
     if (Test-Path $SettingsFile) {
         try {
             $loaded = Get-Content $SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $hadPacketEngine = $null -ne $loaded.PSObject.Properties['packetEngine']
             foreach ($p in $loaded.PSObject.Properties) {
                 $defaults[$p.Name] = $p.Value
+            }
+            if (-not $hadPacketEngine) {
+                $defaults.packetEngine = "winws"
+                $defaults.engineUpgradePromptSeen = $false
             }
         } catch {}
     }
@@ -145,7 +152,17 @@ function Start-WinwsDirect($strategyName) {
     $zDir = $settings.zapretDir
     $batName = if ($strategyName) { $strategyName } else { $settings.selectedStrategy }
     $batPath = Join-Path $zDir $batName
-    if (-not (Test-Path $batPath)) { throw "Файл стратегии не найден: $batName" }
+    if ($settings.packetEngine -eq "winws") {
+        $legacyDir = Join-Path $zDir "legacy"
+        $legacyPath = Join-Path $legacyDir $batName
+        if (Test-Path $legacyPath) {
+            $batPath = $legacyPath
+        } elseif (Test-Path (Join-Path $legacyDir "general (ALT11).bat")) {
+            $batName = "general (ALT11).bat"
+            $batPath = Join-Path $legacyDir $batName
+        }
+    }
+    if (-not (Test-Path $batPath)) { throw "Файл стратегии не найден для выбранного движка: $batName" }
 
     $gf = Read-GameFilter $zDir
     $effTcp = if ($gf.mode -in @("all", "tcp")) { $gf.tcpRange } else { "12" }
@@ -1255,8 +1272,9 @@ Remove-Item -LiteralPath `$MyInvocation.MyCommand.Path -Force -ErrorAction Silen
                 if ($svcRaw -match 'LOCAL_VERSION=([^\r\n"]+)') { $ver = $Matches[1].Trim() }
             }
             $strats = @()
-            if (Test-Path $zDir) {
-                Get-ChildItem -Path $zDir -Filter "*.bat" | Where-Object { $_.Name -ne "service.bat" } | Sort-Object Name | ForEach-Object {
+            $strategyDir = if ($st.packetEngine -eq "winws") { Join-Path $zDir "legacy" } else { $zDir }
+            if (Test-Path $strategyDir) {
+                Get-ChildItem -Path $strategyDir -Filter "*.bat" | Where-Object { $_.Name -ne "service.bat" -and ($st.packetEngine -ne "winws2" -or $_.Name -notmatch ' my\)\.bat$') } | Sort-Object Name | ForEach-Object {
                     $strats += @{
                         fileName = $_.Name
                         displayName = ($_.BaseName)

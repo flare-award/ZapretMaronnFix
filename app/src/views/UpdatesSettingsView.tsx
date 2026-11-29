@@ -14,6 +14,7 @@ import {
   LayoutPanelLeft,
   Search,
   Info,
+  Cpu,
 } from 'lucide-react';
 import { api } from '../api';
 import { ModalBackdrop } from '../components/ModalBackdrop';
@@ -385,7 +386,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                   {appUpdateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <Info size={18} />}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control 1.1.1</div>
+                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control 1.2.0</div>
                   <div className="about-status-line">
                     {appUpdateInfo
                       ? appUpdateInfo.updateAvailable
@@ -612,6 +613,27 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="m3-card" style={{ display: sectionMatches('движок winws winws2 совместимость новый классический') ? undefined : 'none' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <div className="brand-mark"><Cpu size={18} /></div>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Движок обработки трафика</div>
+            <div style={{ fontSize: 12, color: 'var(--m3-text-secondary)', marginTop: 2 }}>Определяет, какой набор совместимых стратегий используется</div>
+          </div>
+        </div>
+        <div className="engine-selector" role="radiogroup" aria-label="Движок обработки трафика">
+          <button type="button" role="radio" aria-checked={settings.packetEngine === 'winws2'} className={`engine-option ${settings.packetEngine === 'winws2' ? 'selected' : ''}`} onClick={() => onUpdateSettings({ packetEngine: 'winws2', engineUpgradePromptSeen: true })}>
+            <span><strong>winws2</strong><small>Новый и рекомендуемый</small></span>
+            <p>Актуальные стратегии Zapret и поддержка будущих обновлений.</p>
+          </button>
+          <button type="button" role="radio" aria-checked={settings.packetEngine === 'winws'} className={`engine-option ${settings.packetEngine === 'winws' ? 'selected' : ''}`} onClick={() => onUpdateSettings({ packetEngine: 'winws', engineUpgradePromptSeen: true })}>
+            <span><strong>winws</strong><small>Классический и совместимый</small></span>
+            <p>Для систем, где прежний движок и старые стратегии работают лучше.</p>
+          </button>
+        </div>
+        <div className="engine-hint">При переключении программа показывает только подходящие стратегии. Если обход уже включён, он безопасно перезапустится.</div>
       </div>
 
       {/* 4. Program Startup & Behavior Settings */}

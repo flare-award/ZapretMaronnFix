@@ -10,18 +10,22 @@ for (const rel of ['app/static/index.html', 'app/host/app.ico', 'app/host/Zapret
   assert(fs.existsSync(path.join(REPO_ROOT, rel)), `Отсутствует ${rel}`);
 }
 
-const strategies = readStrategies(zapretDir);
-assert(strategies.length > 0, 'Стратегии не найдены');
-for (const strategy of strategies) {
-  try {
-    const parsed = parseBatWinwsArgs(zapretDir, strategy.fileName);
-    assert(parsed.args.length > 0, `${strategy.fileName}: нет аргументов`);
-    assert(fs.existsSync(parsed.winwsPath), `${strategy.fileName}: отсутствует ${parsed.executableName}`);
-  } catch (error) {
-    failures.push(`${strategy.fileName}: ${error instanceof Error ? error.message : String(error)}`);
+let testedStrategies = 0;
+for (const engine of ['winws2', 'winws']) {
+  const strategies = readStrategies(zapretDir, engine);
+  assert(strategies.length > 0, `Стратегии ${engine} не найдены`);
+  for (const strategy of strategies) {
+    try {
+      const parsed = parseBatWinwsArgs(zapretDir, strategy.fileName, engine);
+      assert(parsed.executableName === `${engine}.exe`, `${strategy.fileName}: ожидался ${engine}.exe`);
+      assert(parsed.args.length > 0, `${strategy.fileName}: нет аргументов`);
+      assert(fs.existsSync(parsed.winwsPath), `${strategy.fileName}: отсутствует ${parsed.executableName}`);
+      testedStrategies++;
+    } catch (error) {
+      failures.push(`${engine}/${strategy.fileName}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 }
-assert(strategies.some((item) => /winws2\.exe/i.test(item.commandPreview)), 'Не найдена рабочая стратегия winws2');
 
 const ico = fs.readFileSync(path.join(REPO_ROOT, 'app', 'host', 'app.ico'));
 assert(ico.readUInt16LE(0) === 0 && ico.readUInt16LE(2) === 1 && ico.readUInt16LE(4) >= 3, 'Некорректный app.ico');
@@ -36,4 +40,4 @@ if (failures.length) {
   console.error(failures.map((item) => `- ${item}`).join('\n'));
   process.exit(1);
 }
-console.log(`Release self-test passed: ${strategies.length} strategies`);
+console.log(`Release self-test passed: ${testedStrategies} engine strategies`);

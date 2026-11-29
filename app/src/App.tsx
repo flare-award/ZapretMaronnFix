@@ -36,6 +36,7 @@ import { ToolsView } from './views/ToolsView';
 import { UpdatesSettingsView } from './views/UpdatesSettingsView';
 import { formatDuration } from './utils/metrics';
 import { OnboardingWizard } from './components/OnboardingWizard';
+import { EngineUpgradePrompt } from './components/EngineUpgradePrompt';
 
 type NavTab = 'connect' | 'profiles' | 'tests' | 'filters' | 'lists' | 'hosts' | 'tools' | 'settings' | 'about';
 
@@ -758,6 +759,10 @@ export const App: React.FC = () => {
 
       {!state.settings.onboardingCompleted && (
         <OnboardingWizard state={state} onUpdateSettings={handleUpdateSettings} onNotify={notify} />
+      )}
+
+      {state.settings.onboardingCompleted && !state.settings.engineUpgradePromptSeen && (
+        <EngineUpgradePrompt onChoose={handleUpdateSettings} />
       )}
 
       {toast && (

@@ -90,6 +90,8 @@ const DEFAULT_SETTINGS = {
   theme: 'dark',
   density: 'standard',
   accent: 'blue',
+  packetEngine: 'winws2',
+  engineUpgradePromptSeen: true,
   skippedZapretVersion: null,
   onboardingCompleted: false,
   trackStrategyHistory: true,
@@ -251,6 +253,12 @@ export function loadSettings() {
       const parsed = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
       // Existing installations should not be interrupted by a "first launch" wizard.
       if (parsed.onboardingCompleted === undefined) parsed.onboardingCompleted = true;
+      // Installations created before the engine selector keep the compatible
+      // classic engine until the one-time, optional upgrade prompt is answered.
+      if (parsed.packetEngine === undefined) {
+        parsed.packetEngine = 'winws';
+        parsed.engineUpgradePromptSeen = false;
+      }
       const merged = { ...DEFAULT_SETTINGS, ...parsed };
       if (!Array.isArray(merged.favoriteStrategies)) {
         merged.favoriteStrategies = [];
@@ -263,6 +271,8 @@ export function loadSettings() {
       if (!['dark', 'light', 'system'].includes(merged.theme)) merged.theme = 'dark';
       if (!['compact', 'standard', 'comfortable'].includes(merged.density)) merged.density = 'standard';
       if (!['blue', 'violet', 'green', 'orange', 'red', 'yellow'].includes(merged.accent)) merged.accent = 'blue';
+      if (!['winws', 'winws2'].includes(merged.packetEngine)) merged.packetEngine = 'winws2';
+      merged.engineUpgradePromptSeen = merged.engineUpgradePromptSeen === true;
       merged.onboardingCompleted = merged.onboardingCompleted === true;
       merged.trackStrategyHistory = merged.trackStrategyHistory !== false;
       merged.eventLogEnabled = merged.eventLogEnabled !== false;
@@ -985,10 +995,24 @@ function summarizeStrategyEngine(rawBat) {
   return tags.join(' / ');
 }
 
-export function parseBatWinwsArgs(zapretDir, batFileName) {
-  const batPath = path.join(zapretDir, path.basename(batFileName));
+export function parseBatWinwsArgs(zapretDir, batFileName, engineOverride = null) {
+  const safeName = path.basename(batFileName);
+  const engine = engineOverride || loadSettings().packetEngine || 'winws2';
+  const regularPath = path.join(zapretDir, safeName);
+  const legacyPath = path.join(zapretDir, 'legacy', safeName);
+  let batPath = regularPath;
+
+  if (engine === 'winws' && fs.existsSync(legacyPath)) {
+    batPath = legacyPath;
+  } else if (engine === 'winws' && fs.existsSync(regularPath)) {
+    const customRaw = fs.readFileSync(regularPath, 'utf8');
+    if (!/^custom\s*-/i.test(safeName) || !/winws\.exe"/i.test(customRaw)) {
+      throw new Error(`Стратегия ${safeName} недоступна для классического движка winws`);
+    }
+  }
+
   if (!fs.existsSync(batPath)) {
-    throw new Error(`Стратегия ${batFileName} не найдена в папке zapret`);
+    throw new Error(`Стратегия ${batFileName} не найдена для выбранного движка`);
   }
   const gf = readGameFilter(zapretDir);
   const binDir = path.join(zapretDir, 'bin') + path.sep;
@@ -1009,7 +1033,7 @@ export function parseBatWinwsArgs(zapretDir, batFileName) {
     // Safely use the matching current official strategy when winws1 was removed.
     const officialName = path.basename(batFileName).replace(/\s+my(?=\)\.bat$)/i, '');
     if (officialName !== path.basename(batFileName) && fs.existsSync(path.join(zapretDir, officialName))) {
-      return { ...parseBatWinwsArgs(zapretDir, officialName), migratedFrom: path.basename(batFileName) };
+      return { ...parseBatWinwsArgs(zapretDir, officialName, engine), migratedFrom: path.basename(batFileName) };
     }
     throw new Error(
       `Стратегия ${batFileName} использует старый winws.exe. Выберите её актуальную версию для winws2.`
@@ -1059,22 +1083,35 @@ export function parseBatWinwsArgs(zapretDir, batFileName) {
 
 let strategiesCache = { key: '', value: [] };
 
-export function readStrategies(zapretDir) {
+export function readStrategies(zapretDir, engineOverride = null) {
   if (!fs.existsSync(zapretDir)) return [];
-  const files = fs.readdirSync(zapretDir)
+  const engine = engineOverride || loadSettings().packetEngine || 'winws2';
+  const strategyDir = engine === 'winws' ? path.join(zapretDir, 'legacy') : zapretDir;
+  if (!fs.existsSync(strategyDir)) return [];
+  const officialFiles = fs.readdirSync(strategyDir)
     .filter((f) => f.toLowerCase().endsWith('.bat') && !f.toLowerCase().startsWith('service'))
-    .sort((a, b) => {
-      if (a.toLowerCase() === 'general.bat') return -1;
-      if (b.toLowerCase() === 'general.bat') return 1;
-      return naturalCompare(a, b);
+    .filter((f) => engine !== 'winws2' || !/\s+my(?=\)\.bat$)/i.test(f));
+  const customFiles = fs.readdirSync(zapretDir)
+    .filter((f) => /^custom\s*-.*\.bat$/i.test(f))
+    .filter((f) => {
+      const raw = fs.readFileSync(path.join(zapretDir, f), 'utf8');
+      return engine === 'winws' ? /winws\.exe"/i.test(raw) : /winws2\.exe"/i.test(raw);
     });
+  const files = Array.from(new Set([...officialFiles, ...customFiles])).sort((a, b) => {
+    if (a.toLowerCase() === 'general.bat') return -1;
+    if (b.toLowerCase() === 'general.bat') return 1;
+    return naturalCompare(a, b);
+  });
+  const resolveStrategyPath = (fileName) => /^custom\s*-/i.test(fileName)
+    ? path.join(zapretDir, fileName)
+    : path.join(strategyDir, fileName);
 
   // State is requested frequently by the UI and tray. Parsing every large
   // strategy on every poll is unnecessary; invalidate only when an input file
   // or the game-filter substitution source changes.
-  const cacheParts = [path.resolve(zapretDir)];
+  const cacheParts = [path.resolve(zapretDir), engine];
   for (const fileName of files) {
-    const stat = fs.statSync(path.join(zapretDir, fileName));
+    const stat = fs.statSync(resolveStrategyPath(fileName));
     cacheParts.push(`${fileName}:${stat.size}:${Math.floor(stat.mtimeMs)}`);
   }
   const gameFilterPath = path.join(zapretDir, 'utils', 'game_filter.enabled');
@@ -1086,12 +1123,12 @@ export function readStrategies(zapretDir) {
   if (strategiesCache.key === cacheKey) return strategiesCache.value;
 
   const value = files.map((fileName) => {
-    const fullPath = path.join(zapretDir, fileName);
+    const fullPath = resolveStrategyPath(fileName);
     const stat = fs.statSync(fullPath);
     const content = fs.readFileSync(fullPath, 'utf8');
     let commandPreview = '';
     try {
-      commandPreview = parseBatWinwsArgs(zapretDir, fileName).expandedPreview;
+      commandPreview = parseBatWinwsArgs(zapretDir, fileName, engine).expandedPreview;
     } catch {
       commandPreview = content;
     }
@@ -1127,7 +1164,7 @@ export function readZapretInfo(zapretDir) {
     lastModified = fs.statSync(servicePath).mtime.toISOString();
   }
 
-  const strategies = valid ? fs.readdirSync(zapretDir).filter((f) => f.toLowerCase().endsWith('.bat') && !f.toLowerCase().startsWith('service')) : [];
+  const strategies = valid ? readStrategies(zapretDir) : [];
   const binDir = path.join(zapretDir, 'bin');
   const bins = fs.existsSync(binDir) ? fs.readdirSync(binDir).filter((f) => f.toLowerCase().endsWith('.bin')) : [];
 
@@ -3003,6 +3040,7 @@ export function importFullConfig(zapretDir, bundle) {
       'showWinwsConsole',
       'showBestStrategyCards',
       'onboardingCompleted',
+      'engineUpgradePromptSeen',
       'trackStrategyHistory',
       'eventLogEnabled',
       'efficientBackgroundMode',
@@ -3019,6 +3057,9 @@ export function importFullConfig(zapretDir, bundle) {
     }
     if (['compact', 'standard', 'comfortable'].includes(bundle.settings.density)) {
       allowedPatch.density = bundle.settings.density;
+    }
+    if (['winws', 'winws2'].includes(bundle.settings.packetEngine)) {
+      allowedPatch.packetEngine = bundle.settings.packetEngine;
     }
     for (const key of ['testHistoryLimit', 'eventLogLimit', 'hostsBackupLimit']) {
       if (Number.isFinite(Number(bundle.settings[key])) && Number(bundle.settings[key]) >= 0) allowedPatch[key] = Math.floor(Number(bundle.settings[key]));

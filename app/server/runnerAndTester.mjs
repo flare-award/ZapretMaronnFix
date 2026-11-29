@@ -247,10 +247,17 @@ export async function startStrategyProcess(strategyFileOverride, options = {}) {
   }
   const settings = loadSettings();
   const zapretDir = settings.zapretDir;
-  const strategyFile = strategyFileOverride || settings.selectedStrategy;
+  let strategyFile = strategyFileOverride || settings.selectedStrategy;
+  const compatibleStrategies = readStrategies(zapretDir, settings.packetEngine);
+  if (!compatibleStrategies.some((item) => item.fileName === strategyFile)) {
+    const fallback = compatibleStrategies.find((item) => item.fileName === 'general (ALT11).bat') || compatibleStrategies[0];
+    if (!fallback) throw new Error('Для выбранного движка не найдено совместимых стратегий');
+    strategyFile = fallback.fileName;
+    if (!options.preserveSelectedStrategy) saveSettings({ selectedStrategy: strategyFile });
+  }
 
   ensureUserListsExist(zapretDir);
-  const parsed = parseBatWinwsArgs(zapretDir, strategyFile);
+  const parsed = parseBatWinwsArgs(zapretDir, strategyFile, settings.packetEngine);
   const ipset = readIpsetFilter(zapretDir);
 
   await stopStrategyProcess({ keepDriver: Boolean(options.keepDriver) });

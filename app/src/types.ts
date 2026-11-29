@@ -21,6 +21,8 @@ export interface AppSettings {
   theme: 'dark' | 'light' | 'system';
   density: 'compact' | 'standard' | 'comfortable';
   accent: 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'yellow';
+  packetEngine: 'winws' | 'winws2';
+  engineUpgradePromptSeen: boolean;
   skippedZapretVersion: string | null;
   onboardingCompleted: boolean;
   trackStrategyHistory: boolean;
