@@ -121,6 +121,8 @@ const INTEGRITY_MANIFEST = [
   { path: 'zapret/lua/blobs.lua', label: 'Lua: blobs', essential: true },
   { path: 'zapret/lua/zapret-lib.lua', label: 'Lua: библиотека', essential: true },
   { path: 'zapret/lua/zapret-antidpi.lua', label: 'Lua: antidpi', essential: true },
+  { path: 'zapret/lua/quic-upgrade.lua', label: 'Lua: обновление QUIC', essential: true },
+  { path: 'zapret/lua/wssize-compensate.lua', label: 'Lua: компенсация окна YouTube', essential: true },
   { path: 'zapret/service.bat', label: 'Служебный файл Zapret', essential: true },
   { path: 'zapret/general.bat', label: 'Основная стратегия', essential: false },
   { path: 'zapret/general (ALT11).bat', label: 'Стратегия ALT11', essential: false },

@@ -6,7 +6,7 @@ const zapretDir = path.join(REPO_ROOT, 'zapret');
 const failures = [];
 const assert = (condition, message) => { if (!condition) failures.push(message); };
 
-for (const rel of ['app/static/index.html', 'app/host/app.ico', 'app/host/ZapretControl.cs', 'app/host/NativeServer.ps1', 'zapret/bin/WinDivert64.sys']) {
+for (const rel of ['app/static/index.html', 'app/host/app.ico', 'app/host/ZapretControl.cs', 'app/host/NativeServer.ps1', 'zapret/bin/WinDivert64.sys', 'zapret/lua/wssize-compensate.lua', 'zapret/general (YouTube WS).bat', 'zapret/general (YouTube WS2).bat']) {
   assert(fs.existsSync(path.join(REPO_ROOT, rel)), `Отсутствует ${rel}`);
 }
 
@@ -20,6 +20,10 @@ for (const engine of ['winws2', 'winws']) {
       assert(parsed.executableName === `${engine}.exe`, `${strategy.fileName}: ожидался ${engine}.exe`);
       assert(parsed.args.length > 0, `${strategy.fileName}: нет аргументов`);
       assert(fs.existsSync(parsed.winwsPath), `${strategy.fileName}: отсутствует ${parsed.executableName}`);
+      for (const arg of parsed.args.filter((item) => item.startsWith('--lua-init=@'))) {
+        const luaPath = arg.slice('--lua-init=@'.length);
+        assert(fs.existsSync(luaPath), `${strategy.fileName}: отсутствует Lua-файл ${path.basename(luaPath)}`);
+      }
       testedStrategies++;
     } catch (error) {
       failures.push(`${engine}/${strategy.fileName}: ${error instanceof Error ? error.message : String(error)}`);
