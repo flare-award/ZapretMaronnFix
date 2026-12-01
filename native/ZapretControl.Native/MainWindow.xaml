@@ -18,7 +18,7 @@
           <Button x:Name="FiltersNavigation" Content="Фильтры" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowFilters" />
           <Button x:Name="ListsNavigation" Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowLists" />
           <Button x:Name="HostsNavigation" Content="Hosts" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowHosts" />
-          <Button Content="Инструменты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button x:Name="ToolsNavigation" Content="Инструменты" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowTools" />
           <Button Content="Тесты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
@@ -212,6 +212,38 @@
             <ComboBox x:Name="HostsBackupPicker" DisplayMemberPath="Name" />
           </DockPanel>
         </Grid>
+      </Grid>
+
+      <Grid x:Name="ToolsPage" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Инструменты" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Диагностика Windows и обслуживание Zapret" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <WrapPanel Grid.Row="1" Margin="0,22,0,12">
+          <Button Content="Запустить диагностику" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="RunDiagnosticsClicked" />
+          <Button Content="Освободить WinDivert" Click="FixWinDivertClicked" />
+          <Button Content="Включить TCP Timestamps" Click="EnableTimestampsClicked" />
+          <Button Content="Очистить кэш Discord" Click="ClearDiscordCacheClicked" />
+          <Button Content="Открыть папку Zapret" Click="OpenZapretFolderClicked" />
+        </WrapPanel>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock x:Name="ToolsStatusText" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,9" TextWrapping="Wrap" />
+            <ListBox x:Name="DiagnosticsList" Background="Transparent" BorderThickness="0" IsHitTestVisible="False">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="14" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Expander x:Name="EventLogExpander" Header="Журнал событий" Foreground="{StaticResource TextBrush}" Margin="0,8,0,0" Expanded="EventLogExpanded">
+              <ListBox x:Name="EventLogList" Margin="0,10,0,0" Background="{StaticResource SurfaceBrush}" BorderThickness="0" MaxHeight="230" DisplayMemberPath="Summary" />
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
       </Grid>
 
       <Grid x:Name="SettingsPage" Visibility="Collapsed">

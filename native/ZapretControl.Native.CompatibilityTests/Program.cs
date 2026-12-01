@@ -73,7 +73,11 @@ try
     profiles.Delete(created.Id);
     Assert(store.Current.ActiveProfileId == "default" && profiles.Profiles.Count == 1, "Native profile deletion fallback failed.");
 
-    Console.WriteLine("Native compatibility tests passed: settings, snapshot, dual engines, lists, filters and profiles.");
+    var events = new EventLogService(root, store);
+    events.Append("test", "Native event");
+    Assert(events.Read().First().Message == "Native event", "Native event log compatibility failed.");
+
+    Console.WriteLine("Native compatibility tests passed: settings, snapshot, dual engines, lists, filters, profiles and events.");
 }
 finally
 {

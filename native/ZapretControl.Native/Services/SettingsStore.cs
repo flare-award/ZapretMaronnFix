@@ -80,6 +80,8 @@ public sealed class SettingsStore
             Accent = Text("accent", "blue"),
             PacketEngine = engine,
             HostsBackupLimit = Number("hostsBackupLimit", 5),
+            EventLogEnabled = Flag("eventLogEnabled", true),
+            EventLogLimit = Number("eventLogLimit", 200),
         };
     }
 

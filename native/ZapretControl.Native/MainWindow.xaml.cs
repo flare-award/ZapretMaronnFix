@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private readonly HostsEditorService _hostsEditor;
     private readonly FilterService _filters;
     private readonly ProfileStore _profiles;
+    private readonly DiagnosticService _diagnostics;
+    private readonly EventLogService _events;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -40,6 +42,8 @@ public partial class MainWindow : Window
         _hostsEditor = new HostsEditorService(root, settings.Current.HostsBackupLimit);
         _filters = new FilterService(settings.Current.ZapretDir);
         _profiles = new ProfileStore(root, settings, _filters);
+        _diagnostics = new DiagnosticService(settings.Current.ZapretDir);
+        _events = new EventLogService(root, settings);
         InitializeComponent();
 
         _trayState = new Forms.ToolStripMenuItem("Состояние: отключено") { Enabled = false };
@@ -119,13 +123,18 @@ public partial class MainWindow : Window
         {
             _settings.Save(value => value.SelectedStrategy = strategy.FileName);
             await _runner.StartAsync(strategy.FullPath, _settings.Current.ShowWinwsConsole);
+            _events.Append("strategy", "Стратегия запущена", new { strategy = strategy.FileName, engine = _settings.Current.PacketEngine });
         });
     }
 
     private async Task StopAsync()
     {
         if (_busy) return;
-        await RunBusyAsync(() => _runner.StopAsync());
+        await RunBusyAsync(async () =>
+        {
+            await _runner.StopAsync();
+            _events.Append("strategy", "Стратегия остановлена");
+        });
     }
 
     private async Task RunBusyAsync(Func<Task> action)
@@ -428,6 +437,59 @@ public partial class MainWindow : Window
     private static void ShowWarning(string message) => System.Windows.MessageBox.Show(
         message, "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Warning);
 
+    private async void RunDiagnosticsClicked(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        ToolsStatusText.Text = "Выполняется диагностика…";
+        await RunBusyAsync(async () =>
+        {
+            var checks = await _diagnostics.RunAsync();
+            DiagnosticsList.ItemsSource = checks;
+            ToolsStatusText.Text = $"Проверок выполнено: {checks.Count}. Предупреждений: {checks.Count(item => item.Status != "ok")}.";
+            _events.Append("diagnostics", "Выполнена диагностика", new { checks = checks.Count });
+        });
+    }
+
+    private async void FixWinDivertClicked(object sender, RoutedEventArgs e)
+    {
+        if (System.Windows.MessageBox.Show(
+                "Остановить и удалить конфликтующие службы Zapret, GoodbyeDPI и WinDivert? Текущая стратегия также будет остановлена.",
+                "Zapret Control", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        await RunBusyAsync(async () =>
+        {
+            ToolsStatusText.Text = await _diagnostics.FixWinDivertConflictsAsync();
+            _events.Append("diagnostics", "Выполнено освобождение WinDivert", new { result = ToolsStatusText.Text });
+        });
+    }
+
+    private async void EnableTimestampsClicked(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(async () =>
+        {
+            ToolsStatusText.Text = await _diagnostics.EnableTimestampsAsync();
+            _events.Append("system", "Включены TCP Timestamps");
+        });
+    }
+
+    private async void ClearDiscordCacheClicked(object sender, RoutedEventArgs e)
+    {
+        if (System.Windows.MessageBox.Show("Закрыть Discord и очистить его кэш?", "Zapret Control",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        await RunBusyAsync(async () =>
+        {
+            ToolsStatusText.Text = await _diagnostics.ClearDiscordCacheAsync();
+            _events.Append("system", "Очищен кэш Discord", new { result = ToolsStatusText.Text });
+        });
+    }
+
+    private void OpenZapretFolderClicked(object sender, RoutedEventArgs e)
+    {
+        try { _diagnostics.OpenZapretFolder(); }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void EventLogExpanded(object sender, RoutedEventArgs e) => EventLogList.ItemsSource = _events.Read();
+
     private void HidePages()
     {
         ConnectionPage.Visibility = Visibility.Collapsed;
@@ -435,6 +497,7 @@ public partial class MainWindow : Window
         FiltersPage.Visibility = Visibility.Collapsed;
         ListsPage.Visibility = Visibility.Collapsed;
         HostsPage.Visibility = Visibility.Collapsed;
+        ToolsPage.Visibility = Visibility.Collapsed;
         SettingsPage.Visibility = Visibility.Collapsed;
     }
 
@@ -470,6 +533,12 @@ public partial class MainWindow : Window
         HidePages();
         HostsPage.Visibility = Visibility.Visible;
         if (!_hostsDirty && string.IsNullOrEmpty(HostsTextEditor.Text)) LoadHosts();
+    }
+
+    private void ShowTools(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        ToolsPage.Visibility = Visibility.Visible;
     }
 
     private void ShowSettings(object sender, RoutedEventArgs e)
