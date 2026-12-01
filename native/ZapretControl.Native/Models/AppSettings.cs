@@ -18,4 +18,5 @@ public sealed class AppSettings
     public int HostsBackupLimit { get; set; } = 5;
     public bool EventLogEnabled { get; set; } = true;
     public int EventLogLimit { get; set; } = 200;
+    public int TestHistoryLimit { get; set; } = 20;
 }

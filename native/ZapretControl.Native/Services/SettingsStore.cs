@@ -82,6 +82,7 @@ public sealed class SettingsStore
             HostsBackupLimit = Number("hostsBackupLimit", 5),
             EventLogEnabled = Flag("eventLogEnabled", true),
             EventLogLimit = Number("eventLogLimit", 200),
+            TestHistoryLimit = Number("testHistoryLimit", 20),
         };
     }
 

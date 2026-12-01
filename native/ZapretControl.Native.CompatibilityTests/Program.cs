@@ -27,6 +27,7 @@ try
     File.WriteAllText(Path.Combine(root, "zapret", "general.bat"), "@echo off\r\n");
     File.WriteAllText(Path.Combine(root, "zapret", "general (YouTube WS).bat"), "@echo off\r\n");
     File.WriteAllText(Path.Combine(root, "zapret", "legacy", "general.bat"), "@echo off\r\n");
+    File.WriteAllText(Path.Combine(root, "zapret", "utils", "targets.txt"), "### Discord\r\nDiscordMain = \"https://discord.com\"\r\n### DNS\r\nCloudflare = \"PING:1.1.1.1\"\r\n");
 
     new DataCompatibilityService(root).CreateSafetySnapshot();
     var snapshotSettings = File.ReadAllText(Path.Combine(root, "app", "data", "native-migration-backup", "settings.json"));
@@ -76,8 +77,11 @@ try
     var events = new EventLogService(root, store);
     events.Append("test", "Native event");
     Assert(events.Read().First().Message == "Native event", "Native event log compatibility failed.");
+    var testService = new StrategyTestService(store, new ZapretRunner(), events);
+    var targets = testService.ReadTargets();
+    Assert(targets.Count == 2 && !targets[0].PingOnly && targets[1].PingOnly && targets[1].Host == "1.1.1.1", "Native target parser failed.");
 
-    Console.WriteLine("Native compatibility tests passed: settings, snapshot, dual engines, lists, filters, profiles and events.");
+    Console.WriteLine("Native compatibility tests passed: settings, snapshot, dual engines, lists, filters, profiles, events and test targets.");
 }
 finally
 {

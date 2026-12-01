@@ -37,6 +37,12 @@ public sealed class ZapretRunner
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public async Task StopForStrategySwitchAsync(CancellationToken cancellationToken = default)
+    {
+        await StopEnginesAsync(false, cancellationToken);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         await StopEnginesAsync(true, cancellationToken);

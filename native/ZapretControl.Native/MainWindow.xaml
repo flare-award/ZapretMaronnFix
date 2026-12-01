@@ -19,7 +19,7 @@
           <Button x:Name="ListsNavigation" Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowLists" />
           <Button x:Name="HostsNavigation" Content="Hosts" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowHosts" />
           <Button x:Name="ToolsNavigation" Content="Инструменты" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowTools" />
-          <Button Content="Тесты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button x:Name="TestsNavigation" Content="Тесты" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowTests" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
           <Button x:Name="SettingsNavigation" Content="Настройки" HorizontalContentAlignment="Left" Click="ShowSettings" />
@@ -212,6 +212,44 @@
             <ComboBox x:Name="HostsBackupPicker" DisplayMemberPath="Name" />
           </DockPanel>
         </Grid>
+      </Grid>
+
+      <Grid x:Name="TestsPage" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Тесты" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Нативная проверка стратегий без Node.js и системного прокси" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,20,0,12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock x:Name="TestProgressText" Text="Выберите стратегии для проверки" Foreground="{StaticResource MutedBrush}" />
+            <ProgressBar x:Name="TestProgressBar" Height="6" Minimum="0" Maximum="100" Margin="0,8,0,0" Background="#292C33" Foreground="{StaticResource AccentBrush}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0">
+            <Button x:Name="StartTestsButton" Content="Запустить" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="StartTestsClicked" />
+            <Button x:Name="StopTestsButton" Content="Остановить" Foreground="{StaticResource DangerBrush}" IsEnabled="False" Click="StopTestsClicked" />
+          </StackPanel>
+        </Grid>
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="250" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <Border Background="{StaticResource SurfaceBrush}" CornerRadius="14" Padding="10">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,2,0,8">
+                <Button Content="Все" Padding="10,5" Click="SelectAllTestsClicked" /><Button Content="Снять" Padding="10,5" Click="ClearTestSelectionClicked" />
+              </StackPanel>
+              <ListBox x:Name="TestStrategiesList" SelectionMode="Extended" DisplayMemberPath="DisplayName" Background="Transparent" Foreground="{StaticResource TextBrush}" BorderThickness="0" />
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Background="{StaticResource SurfaceBrush}" CornerRadius="14" Padding="10">
+            <ListBox x:Name="TestResultsList" Background="Transparent" Foreground="{StaticResource TextBrush}" BorderThickness="0" DisplayMemberPath="Summary" />
+          </Border>
+        </Grid>
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+          <Button Content="Открыть отчёт" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OpenTestReportClicked" />
+          <TextBlock Text="История" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <ComboBox x:Name="TestHistoryPicker" DisplayMemberPath="Name" />
+        </DockPanel>
       </Grid>
 
       <Grid x:Name="ToolsPage" Visibility="Collapsed">

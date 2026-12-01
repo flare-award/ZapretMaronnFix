@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly ProfileStore _profiles;
     private readonly DiagnosticService _diagnostics;
     private readonly EventLogService _events;
+    private readonly StrategyTestService _testService;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -32,6 +33,7 @@ public partial class MainWindow : Window
     private bool _listDirty;
     private bool _hostsDirty;
     private ListDefinition? _activeList;
+    private CancellationTokenSource? _testCancellation;
 
     public MainWindow(string root, SettingsStore settings, ZapretRunner runner, string[] arguments)
     {
@@ -44,6 +46,7 @@ public partial class MainWindow : Window
         _profiles = new ProfileStore(root, settings, _filters);
         _diagnostics = new DiagnosticService(settings.Current.ZapretDir);
         _events = new EventLogService(root, settings);
+        _testService = new StrategyTestService(settings, runner, _events);
         InitializeComponent();
 
         _trayState = new Forms.ToolStripMenuItem("Состояние: отключено") { Enabled = false };
@@ -70,6 +73,8 @@ public partial class MainWindow : Window
         ReloadHostsBackups();
         ReloadProfiles();
         LoadFilters();
+        ReloadTestStrategies();
+        ReloadTestHistory();
         _initializing = false;
         RefreshState();
 
@@ -159,19 +164,21 @@ public partial class MainWindow : Window
     private void RefreshState()
     {
         var running = _runner.IsRunning;
-        StatusTitle.Text = _busy ? "Выполняется…" : running ? "Подключено" : "Отключено";
+        var testing = _testCancellation is not null;
+        StatusTitle.Text = testing ? "Тестирование…" : _busy ? "Выполняется…" : running ? "Подключено" : "Отключено";
         StatusDescription.Text = running
             ? $"Активен движок {_settings.Current.PacketEngine}"
             : "Выберите стратегию и включите подключение";
         StatusDot.Background = new System.Windows.Media.SolidColorBrush(
             (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(running ? "#64D98B" : "#747A86"));
-        StartButton.IsEnabled = !_busy && !running && StrategyPicker.SelectedItem is not null;
-        StopButton.IsEnabled = !_busy && running;
-        StrategyPicker.IsEnabled = !_busy && !running;
-        EnginePicker.IsEnabled = !_busy && !running;
+        StartButton.IsEnabled = !_busy && !testing && !running && StrategyPicker.SelectedItem is not null;
+        StopButton.IsEnabled = !_busy && !testing && running;
+        StrategyPicker.IsEnabled = !_busy && !testing && !running;
+        EnginePicker.IsEnabled = !_busy && !testing && !running;
         _trayState.Text = running ? "Состояние: подключено" : "Состояние: отключено";
-        _trayToggle.Text = running ? "Остановить" : "Включить";
-        _tray.Text = running ? "Zapret Control — подключено" : "Zapret Control — отключено";
+        _trayToggle.Text = testing ? "Идёт тестирование" : running ? "Остановить" : "Включить";
+        _trayToggle.Enabled = !testing;
+        _tray.Text = testing ? "Zapret Control — тестирование" : running ? "Zapret Control — подключено" : "Zapret Control — отключено";
     }
 
     private void StrategyChanged(object sender, SelectionChangedEventArgs e)
@@ -185,6 +192,7 @@ public partial class MainWindow : Window
         if (_initializing || EnginePicker.SelectedItem is not ComboBoxItem item || item.Tag is not string engine) return;
         _settings.Save(value => value.PacketEngine = engine);
         ReloadStrategies();
+        ReloadTestStrategies();
     }
 
     private void SettingChanged(object sender, RoutedEventArgs e)
@@ -437,6 +445,78 @@ public partial class MainWindow : Window
     private static void ShowWarning(string message) => System.Windows.MessageBox.Show(
         message, "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Warning);
 
+    private void ReloadTestStrategies()
+    {
+        var strategies = StrategyCatalog.Read(_settings.Current.ZapretDir, _settings.Current.PacketEngine);
+        TestStrategiesList.ItemsSource = strategies;
+        TestStrategiesList.SelectedItems.Clear();
+        var current = strategies.FirstOrDefault(item => item.FileName.Equals(_settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase));
+        if (current is not null) TestStrategiesList.SelectedItems.Add(current);
+    }
+
+    private void ReloadTestHistory()
+    {
+        TestHistoryPicker.ItemsSource = _testService.History();
+        TestHistoryPicker.SelectedIndex = TestHistoryPicker.Items.Count > 0 ? 0 : -1;
+    }
+
+    private async void StartTestsClicked(object sender, RoutedEventArgs e)
+    {
+        if (_testCancellation is not null) return;
+        var selected = TestStrategiesList.SelectedItems.Cast<StrategyItem>().ToArray();
+        if (selected.Length == 0) { ShowWarning("Выберите хотя бы одну стратегию."); return; }
+        _testCancellation = new CancellationTokenSource();
+        RefreshState();
+        StartTestsButton.IsEnabled = false;
+        StopTestsButton.IsEnabled = true;
+        TestStrategiesList.IsEnabled = false;
+        TestResultsList.ItemsSource = null;
+        var progress = new Progress<StrategyTestProgress>(value =>
+        {
+            TestProgressBar.Value = value.Percentage;
+            TestProgressText.Text = value.Strategy is null
+                ? value.Phase
+                : $"{value.Phase}: {value.Strategy} · {value.Completed}/{value.Total}";
+        });
+        try
+        {
+            var result = await _testService.RunAsync(selected, progress, _testCancellation.Token);
+            TestResultsList.ItemsSource = result.Results.OrderByDescending(item => item.Score).ThenBy(item => item.AveragePingMs ?? int.MaxValue);
+            TestProgressText.Text = $"Готово. Отчёт: {result.SavedFile}";
+            TestProgressBar.Value = 100;
+            ReloadTestHistory();
+        }
+        catch (OperationCanceledException)
+        {
+            TestProgressText.Text = "Тестирование остановлено";
+        }
+        catch (Exception exception)
+        {
+            TestProgressText.Text = "Тестирование завершилось с ошибкой";
+            ShowWarning(exception.Message);
+        }
+        finally
+        {
+            _testCancellation.Dispose();
+            _testCancellation = null;
+            StartTestsButton.IsEnabled = true;
+            StopTestsButton.IsEnabled = false;
+            TestStrategiesList.IsEnabled = true;
+            RefreshState();
+        }
+    }
+
+    private void StopTestsClicked(object sender, RoutedEventArgs e) => _testCancellation?.Cancel();
+    private void SelectAllTestsClicked(object sender, RoutedEventArgs e) => TestStrategiesList.SelectAll();
+    private void ClearTestSelectionClicked(object sender, RoutedEventArgs e) => TestStrategiesList.UnselectAll();
+
+    private void OpenTestReportClicked(object sender, RoutedEventArgs e)
+    {
+        if (TestHistoryPicker.SelectedItem is not FileInfo report) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(report.FullName) { UseShellExecute = true }); }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
     private async void RunDiagnosticsClicked(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
@@ -497,6 +577,7 @@ public partial class MainWindow : Window
         FiltersPage.Visibility = Visibility.Collapsed;
         ListsPage.Visibility = Visibility.Collapsed;
         HostsPage.Visibility = Visibility.Collapsed;
+        TestsPage.Visibility = Visibility.Collapsed;
         ToolsPage.Visibility = Visibility.Collapsed;
         SettingsPage.Visibility = Visibility.Collapsed;
     }
@@ -533,6 +614,13 @@ public partial class MainWindow : Window
         HidePages();
         HostsPage.Visibility = Visibility.Visible;
         if (!_hostsDirty && string.IsNullOrEmpty(HostsTextEditor.Text)) LoadHosts();
+    }
+
+    private void ShowTests(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        TestsPage.Visibility = Visibility.Visible;
+        ReloadTestHistory();
     }
 
     private void ShowTools(object sender, RoutedEventArgs e)
@@ -575,6 +663,7 @@ public partial class MainWindow : Window
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             _allowExit = true;
+            _testCancellation?.Cancel();
             _stateTimer.Stop();
             await _runner.ShutdownAsync();
             _tray.Visible = false;
