@@ -1,0 +1,99 @@
+<Window x:Class="ZapretControl.Native.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Zapret Control" Width="980" Height="680" MinWidth="760" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <Border Grid.Column="0" Background="#15171B" Padding="18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+          <TextBlock Text="Zapret Control" FontSize="19" FontWeight="SemiBold" Margin="8,8,8,24" />
+          <Button x:Name="ConnectionNavigation" Content="Подключение" HorizontalContentAlignment="Left" Background="#29313E" Click="ShowConnection" />
+          <Button Content="Профили" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button Content="Фильтры" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button Content="Hosts" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button Content="Инструменты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button Content="Тесты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+          <Button x:Name="SettingsNavigation" Content="Настройки" HorizontalContentAlignment="Left" Click="ShowSettings" />
+          <TextBlock Text="Native migration preview" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="8,12,0,0" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Column="1" Margin="34,28">
+      <Grid x:Name="ConnectionPage">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Подключение" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Нативное управление Zapret без Edge и локального Node.js-сервера" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" CornerRadius="18" Padding="26" Margin="0,28,0,20" VerticalAlignment="Top">
+          <StackPanel>
+            <DockPanel LastChildFill="False">
+              <StackPanel DockPanel.Dock="Left">
+                <TextBlock x:Name="StatusTitle" Text="Отключено" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock x:Name="StatusDescription" Text="Выберите стратегию и включите подключение" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" />
+              </StackPanel>
+              <Border x:Name="StatusDot" DockPanel.Dock="Right" Width="12" Height="12" CornerRadius="6" Background="#747A86" Margin="18,8,0,0" />
+            </DockPanel>
+
+            <TextBlock Text="Стратегия" Foreground="{StaticResource MutedBrush}" Margin="0,28,0,8" />
+            <ComboBox x:Name="StrategyPicker" DisplayMemberPath="DisplayName" SelectionChanged="StrategyChanged" />
+
+            <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+              <Button x:Name="StartButton" Content="Включить" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="StartClicked" />
+              <Button x:Name="StopButton" Content="Остановить" Foreground="{StaticResource DangerBrush}" Click="StopClicked" />
+              <Button Content="Обновить состояние" Click="RefreshClicked" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Background="#171A20" CornerRadius="12" Padding="15">
+          <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}">
+            Настройки и пользовательские списки читаются из прежнего app/data и zapret/lists. Перед первым использованием создана отдельная резервная копия, поэтому возврат к версии 1.2.1 остаётся безопасным.
+          </TextBlock>
+        </Border>
+      </Grid>
+
+      <Grid x:Name="SettingsPage" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Настройки" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Параметры совместимы с текущей версией Zapret Control" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" CornerRadius="18" Padding="26" Margin="0,28,0,0" VerticalAlignment="Top">
+          <StackPanel>
+            <TextBlock Text="Движок обработки" FontWeight="SemiBold" />
+            <ComboBox x:Name="EnginePicker" Width="250" HorizontalAlignment="Left" Margin="0,10,0,14" SelectionChanged="EngineChanged">
+              <ComboBoxItem Content="winws2 — рекомендуемый" Tag="winws2" />
+              <ComboBoxItem Content="winws — классический" Tag="winws" />
+            </ComboBox>
+            <CheckBox x:Name="AutoStartCheck" Content="Включать стратегию при запуске программы" Checked="SettingChanged" Unchecked="SettingChanged" />
+            <CheckBox x:Name="StartMinimizedCheck" Content="Запускать свёрнутой в трей" Checked="SettingChanged" Unchecked="SettingChanged" />
+            <CheckBox x:Name="MinimizeOnCloseCheck" Content="Сворачивать в трей при закрытии окна" Checked="SettingChanged" Unchecked="SettingChanged" />
+            <CheckBox x:Name="ShowConsoleCheck" Content="Показывать консоль winws" Checked="SettingChanged" Unchecked="SettingChanged" />
+            <Separator Margin="0,18" Background="#363A43" />
+            <TextBlock Text="Совместимость данных" FontWeight="SemiBold" />
+            <TextBlock x:Name="DataPathText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

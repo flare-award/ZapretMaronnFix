@@ -17,4 +17,7 @@ app/data/staging-update/
 app/data/window-profile/
 app/data/ui-window-v2/
 ZapretControl.exe
+native/**/bin/
+native/**/obj/
+app/data/native-migration-backup/
 *.log

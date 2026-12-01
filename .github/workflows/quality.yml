@@ -13,6 +13,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build native WPF migration
+        run: dotnet build native/ZapretControl.Native/ZapretControl.Native.csproj -c Release --nologo
+      - name: Test native data compatibility
+        run: dotnet run --project native/ZapretControl.Native.CompatibilityTests/ZapretControl.Native.CompatibilityTests.csproj -c Release
       - run: npm ci
         working-directory: app
       - run: npm run build

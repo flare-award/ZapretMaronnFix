@@ -1,0 +1,28 @@
+# Native Zapret Control migration
+
+This directory contains the in-progress native Windows client built with **C# / .NET 8 / WPF**.
+It is developed alongside the released 1.2.1 application, not in place of it.
+
+## Safety and compatibility contract
+
+- The existing React, Node.js, PowerShell fallback, launcher, installer and release workflow remain intact while feature parity is incomplete.
+- Native and legacy clients use the same `app/data/*.json`, `zapret/lists` and strategy files.
+- JSON updates preserve properties unknown to the native client. This allows users to return to the legacy client without losing newer settings.
+- Before the native client first uses shared data, it creates `app/data/native-migration-backup` containing settings, profiles, problem-fix state, events and user lists.
+- Both clients use the existing `Local\ZapretControlSingleInstanceMutex`, so they cannot modify shared data concurrently.
+- The native client never invokes `service_install`; strategies are launched directly through their BAT entry point.
+- A full native-client exit stops `winws`, `winws2`, `zapret` and `GoodbyeDPI` so WinDivert is released.
+
+## Current migration stage
+
+The native shell, tray lifecycle, shared-settings compatibility, one-time migration backup, engine selection, strategy discovery and direct start/stop are implemented. Disabled navigation entries are intentional: those sections continue to be served by the stable client until their native equivalents pass compatibility tests.
+
+The published installer must continue using the stable client until all disabled sections are implemented and migration validation succeeds on Windows.
+
+## Build
+
+```powershell
+dotnet build native/ZapretControl.Native/ZapretControl.Native.csproj -c Release
+```
+
+For development from a nonstandard output directory, set `ZAPRET_CONTROL_ROOT` to the repository or installation root.
