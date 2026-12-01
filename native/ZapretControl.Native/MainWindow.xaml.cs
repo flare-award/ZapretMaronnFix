@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     private readonly ZapretRunner _runner;
     private readonly ListEditorService _listEditor;
     private readonly HostsEditorService _hostsEditor;
+    private readonly FilterService _filters;
+    private readonly ProfileStore _profiles;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -36,6 +38,8 @@ public partial class MainWindow : Window
         _runner = runner;
         _listEditor = new ListEditorService(settings.Current.ZapretDir);
         _hostsEditor = new HostsEditorService(root, settings.Current.HostsBackupLimit);
+        _filters = new FilterService(settings.Current.ZapretDir);
+        _profiles = new ProfileStore(root, settings, _filters);
         InitializeComponent();
 
         _trayState = new Forms.ToolStripMenuItem("Состояние: отключено") { Enabled = false };
@@ -60,6 +64,8 @@ public partial class MainWindow : Window
         ListPicker.SelectedIndex = 0;
         HostsPathText.Text = _hostsEditor.HostsPath;
         ReloadHostsBackups();
+        ReloadProfiles();
+        LoadFilters();
         _initializing = false;
         RefreshState();
 
@@ -81,6 +87,7 @@ public partial class MainWindow : Window
         StartMinimizedCheck.IsChecked = _settings.Current.StartMinimizedToTray;
         MinimizeOnCloseCheck.IsChecked = _settings.Current.MinimizeToTrayOnClose;
         ShowConsoleCheck.IsChecked = _settings.Current.ShowWinwsConsole;
+        AutoRestartFiltersCheck.IsChecked = _settings.Current.AutoRestartOnFilterChange;
         DataPathText.Text = $"Общие настройки: {Path.Combine(_root, "app", "data")}\nРезервная копия перед миграцией: {Path.Combine(_root, "app", "data", "native-migration-backup")}";
 
         foreach (var item in EnginePicker.Items.OfType<ComboBoxItem>())
@@ -180,7 +187,124 @@ public partial class MainWindow : Window
             value.StartMinimizedToTray = StartMinimizedCheck.IsChecked == true;
             value.MinimizeToTrayOnClose = MinimizeOnCloseCheck.IsChecked == true;
             value.ShowWinwsConsole = ShowConsoleCheck.IsChecked == true;
+            value.AutoRestartOnFilterChange = AutoRestartFiltersCheck.IsChecked == true;
         });
+    }
+
+    private void ReloadProfiles(string? selectedId = null)
+    {
+        var profiles = _profiles.Profiles;
+        ProfilePicker.ItemsSource = profiles;
+        var targetId = selectedId ?? _settings.Current.ActiveProfileId;
+        ProfilePicker.SelectedItem = profiles.FirstOrDefault(item => item.Id == targetId) ?? profiles.FirstOrDefault();
+    }
+
+    private void ProfileChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ProfilePicker.SelectedItem is not UserProfile profile) return;
+        ProfileTitle.Text = profile.Name + (profile.Id == _settings.Current.ActiveProfileId ? " · активен" : "");
+        ProfileDescription.Text = string.IsNullOrWhiteSpace(profile.Description) ? "Без описания" : profile.Description;
+        ProfileStrategy.Text = profile.Strategy;
+        ProfileGameFilter.Text = $"{profile.GameFilterMode} · TCP {profile.GameFilterTcp} · UDP {profile.GameFilterUdp}";
+        ProfileIpset.Text = profile.IpsetMode;
+        DeleteProfileButton.IsEnabled = !profile.IsDefault;
+    }
+
+    private async void ActivateProfileClicked(object sender, RoutedEventArgs e)
+    {
+        if (ProfilePicker.SelectedItem is not UserProfile profile || _busy) return;
+        var shouldRestart = _runner.IsRunning && _settings.Current.AutoRestartOnFilterChange;
+        await RunBusyAsync(async () =>
+        {
+            if (shouldRestart) await _runner.StopAsync();
+            var activated = _profiles.Activate(profile.Id);
+            ReloadStrategies();
+            ReloadProfiles(activated.Id);
+            LoadFilters();
+            if (shouldRestart && StrategyPicker.SelectedItem is StrategyItem strategy)
+                await _runner.StartAsync(strategy.FullPath, _settings.Current.ShowWinwsConsole);
+        });
+    }
+
+    private void CreateProfileClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var profile = _profiles.CreateFromCurrent(NewProfileName.Text);
+            NewProfileName.Clear();
+            ReloadProfiles(profile.Id);
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void DeleteProfileClicked(object sender, RoutedEventArgs e)
+    {
+        if (ProfilePicker.SelectedItem is not UserProfile profile) return;
+        if (System.Windows.MessageBox.Show($"Удалить профиль «{profile.Name}»?", "Zapret Control",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            _profiles.Delete(profile.Id);
+            ReloadProfiles();
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void LoadFilters()
+    {
+        var game = _filters.ReadGameFilter();
+        SelectByTag(GameModePicker, game.Mode);
+        GameTcpText.Text = game.TcpRange;
+        GameUdpText.Text = game.UdpRange;
+        var ipset = _filters.ReadIpset();
+        SelectByTag(IpsetModePicker, ipset.Mode);
+        IpsetMetaText.Text = $"Записей: {ipset.EntriesCount} · резервная база: {ipset.BackupEntriesCount}";
+        var fakes = _filters.ReadFakes();
+        DiscordFakePicker.ItemsSource = fakes.AvailableBins;
+        GameFakePicker.ItemsSource = fakes.AvailableBins;
+        DiscordFakePicker.SelectedItem = fakes.AvailableBins.FirstOrDefault(item => item.FileName == fakes.DiscordCurrent);
+        GameFakePicker.SelectedItem = fakes.AvailableBins.FirstOrDefault(item => item.FileName == fakes.GameCurrent);
+        FilterSaveState.Text = "";
+    }
+
+    private async void ApplyFiltersClicked(object sender, RoutedEventArgs e)
+    {
+        if (GameModePicker.SelectedItem is not ComboBoxItem gameItem || gameItem.Tag is not string gameMode ||
+            IpsetModePicker.SelectedItem is not ComboBoxItem ipsetItem || ipsetItem.Tag is not string ipsetMode) return;
+        if (FilterService.ValidatePorts(GameTcpText.Text) is null || FilterService.ValidatePorts(GameUdpText.Text) is null)
+        {
+            ShowWarning("Проверьте диапазоны TCP и UDP: допустимы числа 1–65535.");
+            return;
+        }
+        var currentIpset = _filters.ReadIpset();
+        if (ipsetMode == "loaded" && currentIpset.Mode != "loaded" && !currentIpset.HasBackup)
+        {
+            ShowWarning("Не найдена резервная база ipset-all.txt.backup.");
+            return;
+        }
+        var shouldRestart = _runner.IsRunning && _settings.Current.AutoRestartOnFilterChange;
+        await RunBusyAsync(async () =>
+        {
+            if (shouldRestart) await _runner.StopAsync();
+            _filters.WriteGameFilter(gameMode, GameTcpText.Text, GameUdpText.Text);
+            _filters.SwitchIpset(ipsetMode);
+            if (DiscordFakePicker.SelectedItem is FakeBinItem discord) _filters.ReplaceFake("discord", discord.FileName);
+            if (GameFakePicker.SelectedItem is FakeBinItem game) _filters.ReplaceFake("game", game.FileName);
+            _profiles.SyncActiveSnapshot();
+            LoadFilters();
+            ReloadProfiles();
+            FilterSaveState.Text = "Фильтры применены";
+            if (shouldRestart && StrategyPicker.SelectedItem is StrategyItem strategy)
+                await _runner.StartAsync(strategy.FullPath, _settings.Current.ShowWinwsConsole);
+        });
+    }
+
+    private void ReloadFiltersClicked(object sender, RoutedEventArgs e) => LoadFilters();
+
+    private static void SelectByTag(ComboBox comboBox, string tag)
+    {
+        comboBox.SelectedItem = comboBox.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(item => string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal));
     }
 
     private void ListChanged(object sender, SelectionChangedEventArgs e)
@@ -307,6 +431,8 @@ public partial class MainWindow : Window
     private void HidePages()
     {
         ConnectionPage.Visibility = Visibility.Collapsed;
+        ProfilesPage.Visibility = Visibility.Collapsed;
+        FiltersPage.Visibility = Visibility.Collapsed;
         ListsPage.Visibility = Visibility.Collapsed;
         HostsPage.Visibility = Visibility.Collapsed;
         SettingsPage.Visibility = Visibility.Collapsed;
@@ -316,6 +442,20 @@ public partial class MainWindow : Window
     {
         HidePages();
         ConnectionPage.Visibility = Visibility.Visible;
+    }
+
+    private void ShowProfiles(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        ProfilesPage.Visibility = Visibility.Visible;
+        ReloadProfiles((ProfilePicker.SelectedItem as UserProfile)?.Id);
+    }
+
+    private void ShowFilters(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        FiltersPage.Visibility = Visibility.Visible;
+        LoadFilters();
     }
 
     private void ShowLists(object sender, RoutedEventArgs e)

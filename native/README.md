@@ -15,7 +15,7 @@ It is developed alongside the released 1.2.1 application, not in place of it.
 
 ## Current migration stage
 
-The native shell, tray lifecycle, shared-settings compatibility, one-time migration backup, engine selection, strategy discovery and direct start/stop are implemented. The native text editors for all Zapret lists and the Windows Hosts file are also available; writes are atomic, Hosts changes are backed up and the DNS cache is refreshed. Remaining disabled navigation entries are intentional: those sections continue to be served by the stable client until their native equivalents pass compatibility tests.
+The native shell, tray lifecycle, shared-settings compatibility, one-time migration backup, engine selection, strategy discovery and direct start/stop are implemented. Profiles, Game Filter, IPSet modes, UDP fake selection, all Zapret list editors and the Windows Hosts editor are native as well. Writes are atomic, active profiles stay synchronized with filter changes, Hosts changes are backed up and the DNS cache is refreshed. Remaining disabled navigation entries are intentional: those sections continue to be served by the stable client until their native equivalents pass compatibility tests.
 
 The published installer must continue using the stable client until all disabled sections are implemented and migration validation succeeds on Windows.
 

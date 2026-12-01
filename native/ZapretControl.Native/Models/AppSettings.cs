@@ -10,6 +10,7 @@ public sealed class AppSettings
     public bool StartMinimizedToTray { get; set; }
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool ShowWinwsConsole { get; set; }
+    public bool AutoRestartOnFilterChange { get; set; } = true;
     public string Theme { get; set; } = "dark";
     public string Density { get; set; } = "standard";
     public string Accent { get; set; } = "blue";

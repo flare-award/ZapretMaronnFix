@@ -30,6 +30,7 @@ public sealed class SettingsStore
         Set("startMinimizedToTray", Current.StartMinimizedToTray);
         Set("minimizeToTrayOnClose", Current.MinimizeToTrayOnClose);
         Set("showWinwsConsole", Current.ShowWinwsConsole);
+        Set("autoRestartOnFilterChange", Current.AutoRestartOnFilterChange);
         Set("theme", Current.Theme);
         Set("density", Current.Density);
         Set("accent", Current.Accent);
@@ -73,6 +74,7 @@ public sealed class SettingsStore
             StartMinimizedToTray = Flag("startMinimizedToTray"),
             MinimizeToTrayOnClose = Flag("minimizeToTrayOnClose", true),
             ShowWinwsConsole = Flag("showWinwsConsole"),
+            AutoRestartOnFilterChange = Flag("autoRestartOnFilterChange", true),
             Theme = Text("theme", "dark"),
             Density = Text("density", "standard"),
             Accent = Text("accent", "blue"),

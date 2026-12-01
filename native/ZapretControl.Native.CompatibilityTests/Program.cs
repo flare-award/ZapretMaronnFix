@@ -7,6 +7,8 @@ try
     Directory.CreateDirectory(Path.Combine(root, "app", "data"));
     Directory.CreateDirectory(Path.Combine(root, "zapret", "lists"));
     Directory.CreateDirectory(Path.Combine(root, "zapret", "legacy"));
+    Directory.CreateDirectory(Path.Combine(root, "zapret", "utils"));
+    Directory.CreateDirectory(Path.Combine(root, "zapret", "bin"));
 
     var settingsPath = Path.Combine(root, "app", "data", "settings.json");
     var original = """
@@ -18,7 +20,9 @@ try
     }
     """;
     File.WriteAllText(settingsPath, original);
-    File.WriteAllText(Path.Combine(root, "app", "data", "profiles.json"), "{\"profiles\":[]}");
+    File.WriteAllText(Path.Combine(root, "app", "data", "profiles.json"), """
+    [{"id":"default","name":"Основной","description":"","isDefault":true,"strategy":"general (ALT11).bat","gameFilterMode":"disabled","gameFilterTcp":"1024-65535","gameFilterUdp":"1024-65535","ipsetMode":"none","futureProfileSetting":"keep"}]
+    """);
     File.WriteAllText(Path.Combine(root, "zapret", "lists", "list-general-user.txt"), "example.org\r\n");
     File.WriteAllText(Path.Combine(root, "zapret", "general.bat"), "@echo off\r\n");
     File.WriteAllText(Path.Combine(root, "zapret", "general (YouTube WS).bat"), "@echo off\r\n");
@@ -47,7 +51,29 @@ try
     Assert(listText == "one.example\r\ntwo.example\r\n", "Native list editor must preserve CRLF files.");
     Assert(lists.CountEntries(userList) == 2, "Native list entry count is incorrect.");
 
-    Console.WriteLine("Native compatibility tests passed: shared settings, safety snapshot, dual-engine catalog, list editor.");
+    var filters = new FilterService(Path.Combine(root, "zapret"));
+    filters.WriteGameFilter("tcp", "80,443", "1000-2000");
+    Assert(filters.ReadGameFilter() == new ZapretControl.Native.Models.GameFilterState("tcp", "80,443", "1000-2000"), "Game Filter roundtrip failed.");
+    File.WriteAllText(Path.Combine(root, "zapret", "lists", "ipset-all.txt.backup"), "1.1.1.0/24\r\n");
+    filters.SwitchIpset("loaded");
+    Assert(filters.ReadIpset().Mode == "loaded", "IPSet loaded mode failed.");
+    filters.SwitchIpset("none");
+    Assert(filters.ReadIpset().Mode == "none", "IPSet none mode failed.");
+    filters.SwitchIpset("any");
+    Assert(filters.ReadIpset().Mode == "any", "IPSet any mode failed.");
+
+    var profiles = new ProfileStore(root, store, filters);
+    var created = profiles.CreateFromCurrent("Игры");
+    Assert(profiles.Profiles.Count == 2, "Native profile creation failed.");
+    profiles.Activate(created.Id);
+    Assert(store.Current.ActiveProfileId == created.Id, "Native profile activation failed.");
+    profiles.SyncActiveSnapshot();
+    var profilesJson = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "app", "data", "profiles.json")))!.AsArray();
+    Assert(profilesJson[0]!["futureProfileSetting"]!.GetValue<string>() == "keep", "Unknown profile fields were lost.");
+    profiles.Delete(created.Id);
+    Assert(store.Current.ActiveProfileId == "default" && profiles.Profiles.Count == 1, "Native profile deletion fallback failed.");
+
+    Console.WriteLine("Native compatibility tests passed: settings, snapshot, dual engines, lists, filters and profiles.");
 }
 finally
 {

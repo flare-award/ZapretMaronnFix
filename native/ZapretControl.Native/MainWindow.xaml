@@ -14,8 +14,8 @@
         <StackPanel DockPanel.Dock="Top">
           <TextBlock Text="Zapret Control" FontSize="19" FontWeight="SemiBold" Margin="8,8,8,24" />
           <Button x:Name="ConnectionNavigation" Content="Подключение" HorizontalContentAlignment="Left" Background="#29313E" Click="ShowConnection" />
-          <Button Content="Профили" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
-          <Button Content="Фильтры" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button x:Name="ProfilesNavigation" Content="Профили" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowProfiles" />
+          <Button x:Name="FiltersNavigation" Content="Фильтры" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowFilters" />
           <Button x:Name="ListsNavigation" Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowLists" />
           <Button x:Name="HostsNavigation" Content="Hosts" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowHosts" />
           <Button Content="Инструменты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
@@ -66,6 +66,83 @@
             Настройки и пользовательские списки читаются из прежнего app/data и zapret/lists. Перед первым использованием создана отдельная резервная копия, поэтому возврат к версии 1.2.1 остаётся безопасным.
           </TextBlock>
         </Border>
+      </Grid>
+
+      <Grid x:Name="ProfilesPage" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Профили" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Наборы стратегии и фильтров для разных задач" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <ComboBox x:Name="ProfilePicker" Grid.Row="1" Margin="0,24,0,12" DisplayMemberPath="Name" SelectionChanged="ProfileChanged" />
+        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" CornerRadius="18" Padding="24" VerticalAlignment="Top">
+          <StackPanel>
+            <TextBlock x:Name="ProfileTitle" FontSize="21" FontWeight="SemiBold" />
+            <TextBlock x:Name="ProfileDescription" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,18" TextWrapping="Wrap" />
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+              <TextBlock Text="Стратегия" Foreground="{StaticResource MutedBrush}" /><TextBlock x:Name="ProfileStrategy" Grid.Column="1" />
+              <TextBlock Grid.Row="1" Text="Game Filter" Foreground="{StaticResource MutedBrush}" Margin="0,9,0,0" /><TextBlock x:Name="ProfileGameFilter" Grid.Row="1" Grid.Column="1" Margin="0,9,0,0" />
+              <TextBlock Grid.Row="2" Text="IPSet Filter" Foreground="{StaticResource MutedBrush}" Margin="0,9,0,0" /><TextBlock x:Name="ProfileIpset" Grid.Row="2" Grid.Column="1" Margin="0,9,0,0" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+              <Button Content="Применить профиль" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="ActivateProfileClicked" />
+              <Button x:Name="DeleteProfileButton" Content="Удалить" Foreground="{StaticResource DangerBrush}" Click="DeleteProfileClicked" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+          <Button Content="Создать из текущих настроек" DockPanel.Dock="Right" Margin="10,0,0,0" Click="CreateProfileClicked" />
+          <TextBox x:Name="NewProfileName" Background="#F2F3F5" Foreground="#101114" BorderThickness="0" Padding="12,9" VerticalContentAlignment="Center" />
+        </DockPanel>
+      </Grid>
+
+      <Grid x:Name="FiltersPage" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Фильтры" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Параметры Game Filter, IPSet и UDP-фейков" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,22,0,14">
+          <StackPanel>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="22" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="Game Filter" FontSize="18" FontWeight="SemiBold" />
+                <ComboBox x:Name="GameModePicker" Margin="0,12,0,10">
+                  <ComboBoxItem Content="Выкл" Tag="disabled" /><ComboBoxItem Content="TCP + UDP" Tag="all" />
+                  <ComboBoxItem Content="Только TCP" Tag="tcp" /><ComboBoxItem Content="Только UDP" Tag="udp" />
+                </ComboBox>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="TCP-порты" Foreground="{StaticResource MutedBrush}" /><TextBox x:Name="GameTcpText" Margin="0,6,0,0" Padding="10,8" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="UDP-порты" Foreground="{StaticResource MutedBrush}" /><TextBox x:Name="GameUdpText" Margin="0,6,0,0" Padding="10,8" /></StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="22" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="IPSet Filter" FontSize="18" FontWeight="SemiBold" />
+                <ComboBox x:Name="IpsetModePicker" Margin="0,12,0,0">
+                  <ComboBoxItem Content="Не обрабатывать IP" Tag="none" /><ComboBoxItem Content="Загруженная база" Tag="loaded" /><ComboBoxItem Content="Все IP" Tag="any" />
+                </ComboBox>
+                <TextBlock x:Name="IpsetMetaText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="22">
+              <StackPanel>
+                <TextBlock Text="UDP-фейки" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="Discord" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,5" /><ComboBox x:Name="DiscordFakePicker" DisplayMemberPath="FileName" />
+                <TextBlock Text="Игры" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,5" /><ComboBox x:Name="GameFakePicker" DisplayMemberPath="FileName" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" Orientation="Horizontal">
+          <Button Content="Применить фильтры" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="ApplyFiltersClicked" />
+          <Button Content="Перечитать" Click="ReloadFiltersClicked" />
+          <TextBlock x:Name="FilterSaveState" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+        </StackPanel>
       </Grid>
 
       <Grid x:Name="ListsPage" Visibility="Collapsed">
@@ -157,6 +234,7 @@
             <CheckBox x:Name="StartMinimizedCheck" Content="Запускать свёрнутой в трей" Checked="SettingChanged" Unchecked="SettingChanged" />
             <CheckBox x:Name="MinimizeOnCloseCheck" Content="Сворачивать в трей при закрытии окна" Checked="SettingChanged" Unchecked="SettingChanged" />
             <CheckBox x:Name="ShowConsoleCheck" Content="Показывать консоль winws" Checked="SettingChanged" Unchecked="SettingChanged" />
+            <CheckBox x:Name="AutoRestartFiltersCheck" Content="Перезапускать стратегию после изменения фильтров" Checked="SettingChanged" Unchecked="SettingChanged" />
             <Separator Margin="0,18" Background="#363A43" />
             <TextBlock Text="Совместимость данных" FontWeight="SemiBold" />
             <TextBlock x:Name="DataPathText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" />
