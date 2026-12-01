@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly EventLogService _events;
     private readonly StrategyTestService _testService;
     private readonly UpdateIntegrityService _updates;
+    private readonly StartupService _startup;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -51,7 +52,10 @@ public partial class MainWindow : Window
         _events = new EventLogService(root, settings);
         _testService = new StrategyTestService(settings, runner, _events);
         _updates = new UpdateIntegrityService(root, _events);
+        _startup = new StartupService();
+        ThemeService.Apply(settings.Current, this);
         InitializeComponent();
+        ApplyDensity();
 
         _trayState = new Forms.ToolStripMenuItem("Состояние: отключено") { Enabled = false };
         _trayToggle = new Forms.ToolStripMenuItem("Включить", null, async (_, _) => await ToggleFromTrayAsync());
@@ -91,12 +95,18 @@ public partial class MainWindow : Window
 
     public async Task ApplyStartupBehaviorAsync()
     {
+        if (_settings.Current.LaunchOnWindowsStartup)
+        {
+            try { await _startup.ApplyAsync(true); }
+            catch (Exception exception) { _events.Append("settings", "Не удалось обновить задачу автозапуска", new { exception.Message }); }
+        }
         if (_settings.Current.AutoStartStrategyOnLaunch && !_runner.IsRunning)
             await StartSelectedAsync();
     }
 
     private void LoadSettingsIntoControls()
     {
+        LaunchOnStartupCheck.IsChecked = _settings.Current.LaunchOnWindowsStartup;
         AutoStartCheck.IsChecked = _settings.Current.AutoStartStrategyOnLaunch;
         StartMinimizedCheck.IsChecked = _settings.Current.StartMinimizedToTray;
         MinimizeOnCloseCheck.IsChecked = _settings.Current.MinimizeToTrayOnClose;
@@ -104,14 +114,10 @@ public partial class MainWindow : Window
         AutoRestartFiltersCheck.IsChecked = _settings.Current.AutoRestartOnFilterChange;
         DataPathText.Text = $"Общие настройки: {Path.Combine(_root, "app", "data")}\nРезервная копия перед миграцией: {Path.Combine(_root, "app", "data", "native-migration-backup")}";
 
-        foreach (var item in EnginePicker.Items.OfType<ComboBoxItem>())
-        {
-            if (string.Equals(item.Tag?.ToString(), _settings.Current.PacketEngine, StringComparison.Ordinal))
-            {
-                EnginePicker.SelectedItem = item;
-                break;
-            }
-        }
+        SelectByTag(EnginePicker, _settings.Current.PacketEngine);
+        SelectByTag(ThemePicker, _settings.Current.Theme);
+        SelectByTag(DensityPicker, _settings.Current.Density);
+        UpdateAccentSelection();
     }
 
     private void ReloadStrategies()
@@ -211,6 +217,67 @@ public partial class MainWindow : Window
             value.ShowWinwsConsole = ShowConsoleCheck.IsChecked == true;
             value.AutoRestartOnFilterChange = AutoRestartFiltersCheck.IsChecked == true;
         });
+    }
+
+    private async void LaunchOnStartupChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        var enabled = LaunchOnStartupCheck.IsChecked == true;
+        try
+        {
+            await _startup.ApplyAsync(enabled);
+            _settings.Save(value => value.LaunchOnWindowsStartup = enabled);
+            _events.Append("settings", enabled ? "Включён автозапуск Windows" : "Выключен автозапуск Windows");
+        }
+        catch (Exception exception)
+        {
+            _initializing = true;
+            LaunchOnStartupCheck.IsChecked = !enabled;
+            _initializing = false;
+            ShowWarning(exception.Message);
+        }
+    }
+
+    private void ThemeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || ThemePicker.SelectedItem is not ComboBoxItem item || item.Tag is not string theme) return;
+        _settings.Save(value => value.Theme = theme);
+        ThemeService.Apply(_settings.Current, this);
+        UpdateAccentSelection();
+    }
+
+    private void DensityChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || DensityPicker.SelectedItem is not ComboBoxItem item || item.Tag is not string density) return;
+        _settings.Save(value => value.Density = density);
+        ThemeService.Apply(_settings.Current, this);
+        ApplyDensity();
+    }
+
+    private void ApplyDensity()
+    {
+        var scale = _settings.Current.Density switch { "compact" => 0.92, "comfortable" => 1.08, _ => 1.0 };
+        RootLayout.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
+        MinWidth = _settings.Current.Density == "comfortable" ? 840 : _settings.Current.Density == "compact" ? 720 : 760;
+        MinHeight = _settings.Current.Density == "comfortable" ? 620 : _settings.Current.Density == "compact" ? 520 : 560;
+    }
+
+    private void AccentClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button button || button.CommandParameter is not string accent) return;
+        _settings.Save(value => value.Accent = accent);
+        ThemeService.Apply(_settings.Current, this);
+        UpdateAccentSelection();
+    }
+
+    private void UpdateAccentSelection()
+    {
+        if (AccentButtons is null) return;
+        var selectedBrush = (System.Windows.Media.Brush)FindResource("TextBrush");
+        foreach (var button in AccentButtons.Children.OfType<System.Windows.Controls.Button>())
+            button.BorderBrush = string.Equals(button.CommandParameter?.ToString(), _settings.Current.Accent, StringComparison.OrdinalIgnoreCase)
+                ? selectedBrush
+                : System.Windows.Media.Brushes.Transparent;
     }
 
     private void ReloadProfiles(string? selectedId = null)

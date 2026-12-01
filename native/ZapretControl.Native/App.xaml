@@ -10,14 +10,14 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#72A7FF" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FF7B86" />
     <Style TargetType="Window">
-      <Setter Property="Background" Value="{StaticResource WindowBrush}" />
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
       <Setter Property="FontSize" Value="14" />
     </Style>
     <Style TargetType="Button">
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-      <Setter Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="16,9" />
       <Setter Property="Margin" Value="0,0,8,0" />
@@ -43,8 +43,23 @@
       <Setter Property="MinHeight" Value="38" />
     </Style>
     <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="Margin" Value="0,7" />
+    </Style>
+    <Style x:Key="AccentCircleButton" TargetType="Button">
+      <Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,10,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid><Ellipse Fill="{TemplateBinding Background}" /><Ellipse x:Name="Ring" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="2" Margin="-3" /></Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource TextBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
   </Application.Resources>
 </Application>
