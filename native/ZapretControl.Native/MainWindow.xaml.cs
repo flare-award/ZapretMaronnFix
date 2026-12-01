@@ -212,7 +212,7 @@ public partial class MainWindow : Window
             await _runner.ShutdownAsync();
             _tray.Visible = false;
             _tray.Dispose();
-            Application.Current.Shutdown();
+            System.Windows.Application.Current.Shutdown();
         }).Task.Unwrap();
     }
 
