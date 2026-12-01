@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly StrategyTestService _testService;
     private readonly UpdateIntegrityService _updates;
     private readonly StartupService _startup;
+    private readonly ConfigurationBackupService _configuration;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
         _testService = new StrategyTestService(settings, runner, _events);
         _updates = new UpdateIntegrityService(root, _events);
         _startup = new StartupService();
+        _configuration = new ConfigurationBackupService(settings, _profiles, _listEditor, _filters, _events);
         ThemeService.Apply(settings.Current, this);
         InitializeComponent();
         ApplyDensity();
@@ -278,6 +280,53 @@ public partial class MainWindow : Window
             button.BorderBrush = string.Equals(button.CommandParameter?.ToString(), _settings.Current.Accent, StringComparison.OrdinalIgnoreCase)
                 ? selectedBrush
                 : System.Windows.Media.Brushes.Transparent;
+    }
+
+    private void ExportConfigurationClicked(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new Forms.SaveFileDialog
+        {
+            Filter = "Конфигурация Zapret Control (*.json)|*.json",
+            FileName = $"zapret-control-config-{DateTime.Now:yyyy-MM-dd}.json",
+            AddExtension = true,
+        };
+        if (dialog.ShowDialog() != Forms.DialogResult.OK) return;
+        try
+        {
+            _configuration.Export(dialog.FileName);
+            System.Windows.MessageBox.Show("Резервная копия конфигурации создана.", "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private async void ImportConfigurationClicked(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new Forms.OpenFileDialog { Filter = "Конфигурация Zapret Control (*.json)|*.json", CheckFileExists = true };
+        if (dialog.ShowDialog() != Forms.DialogResult.OK) return;
+        if (System.Windows.MessageBox.Show("Импорт заменит текущие профили и применит настройки из копии. Продолжить?", "Zapret Control",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            if (_runner.IsRunning) await StopAsync();
+            var result = _configuration.Import(dialog.FileName);
+            _initializing = true;
+            LoadSettingsIntoControls();
+            ThemeService.Apply(_settings.Current, this);
+            ApplyDensity();
+            ReloadStrategies();
+            ReloadProfiles();
+            LoadFilters();
+            ListPicker.Items.Refresh();
+            ReloadTestStrategies();
+            _initializing = false;
+            System.Windows.MessageBox.Show($"Импорт завершён. Списки: {result.Lists}, профили: {result.Profiles}, пользовательские стратегии: {result.CustomStrategies}.",
+                "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            _initializing = false;
+            ShowWarning(exception.Message);
+        }
     }
 
     private void ReloadProfiles(string? selectedId = null)

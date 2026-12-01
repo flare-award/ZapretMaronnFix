@@ -327,6 +327,13 @@
                 <Button Style="{StaticResource AccentCircleButton}" Background="#E5C95B" ToolTip="Жёлтый" CommandParameter="yellow" Click="AccentClicked" />
               </StackPanel>
               <Separator Margin="0,18" Background="#363A43" />
+              <TextBlock Text="Резервная копия конфигурации" FontWeight="SemiBold" />
+              <TextBlock Text="Настройки, профили, пользовательские списки, фильтры и пользовательские стратегии" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,10" />
+              <StackPanel Orientation="Horizontal">
+                <Button Content="Экспортировать" Click="ExportConfigurationClicked" />
+                <Button Content="Импортировать" Click="ImportConfigurationClicked" />
+              </StackPanel>
+              <Separator Margin="0,18" Background="#363A43" />
               <TextBlock Text="Совместимость данных" FontWeight="SemiBold" />
               <TextBlock x:Name="DataPathText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" />
             </StackPanel>

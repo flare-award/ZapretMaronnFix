@@ -21,6 +21,33 @@ public sealed class ProfileStore
 
     public IReadOnlyList<UserProfile> Profiles => _document.OfType<JsonObject>().Select(ToProfile).ToArray();
 
+    public JsonArray Export() => new(Profiles.Select(profile => (JsonNode?)ToJson(profile)).ToArray());
+
+    public int Import(JsonArray profiles)
+    {
+        var cleaned = new JsonArray();
+        foreach (var node in profiles.OfType<JsonObject>())
+        {
+            var id = Text(node, "id", "").Trim();
+            var name = Text(node, "name", "").Trim();
+            if (id.Length == 0 || name.Length == 0 || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
+            var profile = new UserProfile(
+                id[..Math.Min(64, id.Length)], name[..Math.Min(28, name.Length)],
+                Text(node, "description", "")[..Math.Min(90, Text(node, "description", "").Length)], id == "default",
+                Path.GetFileName(Text(node, "strategy", "general (ALT11).bat")),
+                Choice(node, "gameFilterMode", "disabled", "disabled", "all", "tcp", "udp"),
+                Text(node, "gameFilterTcp", "1024-65535"), Text(node, "gameFilterUdp", "1024-65535"),
+                Choice(node, "ipsetMode", "none", "none", "loaded", "any"),
+                SafeFile(node, "discordFakeBin"), SafeFile(node, "gameFakeBin"));
+            cleaned.Add(ToJson(profile));
+        }
+        if (!cleaned.OfType<JsonObject>().Any(node => Text(node, "id", "") == "default"))
+            cleaned.Insert(0, ToJson(Snapshot("default", "Основной", "", true)));
+        _document = cleaned;
+        Save();
+        return cleaned.Count;
+    }
+
     public UserProfile CreateFromCurrent(string name, string description = "")
     {
         name = name.Trim();
@@ -147,5 +174,15 @@ public sealed class ProfileStore
 
     private static string Text(JsonObject node, string key, string fallback) => node[key]?.GetValue<string>() is { } value ? value : fallback;
     private static string? NullableText(JsonObject node, string key) => node[key] is null ? null : node[key]!.GetValue<string?>();
+    private static string? SafeFile(JsonObject node, string key)
+    {
+        var value = NullableText(node, key);
+        return string.IsNullOrWhiteSpace(value) ? null : Path.GetFileName(value);
+    }
+    private static string Choice(JsonObject node, string key, string fallback, params string[] allowed)
+    {
+        var value = Text(node, key, fallback);
+        return allowed.Contains(value, StringComparer.Ordinal) ? value : fallback;
+    }
     private static bool Flag(JsonObject node, string key) => node[key]?.GetValue<bool?>() ?? false;
 }

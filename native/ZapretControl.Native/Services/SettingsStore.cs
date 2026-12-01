@@ -19,6 +19,32 @@ public sealed class SettingsStore
 
     public AppSettings Current { get; private set; }
 
+    public void ApplyPortable(JsonObject source)
+    {
+        Save(value =>
+        {
+            value.SelectedStrategy = Text(source, "selectedStrategy", value.SelectedStrategy);
+            value.ActiveProfileId = Text(source, "activeProfileId", value.ActiveProfileId);
+            value.AutoStartStrategyOnLaunch = Flag(source, "autoStartStrategyOnLaunch", value.AutoStartStrategyOnLaunch);
+            value.LaunchOnWindowsStartup = Flag(source, "launchOnWindowsStartup", value.LaunchOnWindowsStartup);
+            value.StartMinimizedToTray = Flag(source, "startMinimizedToTray", value.StartMinimizedToTray);
+            value.MinimizeToTrayOnClose = Flag(source, "minimizeToTrayOnClose", value.MinimizeToTrayOnClose);
+            value.ShowWinwsConsole = Flag(source, "showWinwsConsole", value.ShowWinwsConsole);
+            value.AutoRestartOnFilterChange = Flag(source, "autoRestartOnFilterChange", value.AutoRestartOnFilterChange);
+            value.Theme = Choice(source, "theme", value.Theme, "dark", "light", "system");
+            value.Density = Choice(source, "density", value.Density, "compact", "standard", "comfortable");
+            value.Accent = Choice(source, "accent", value.Accent, "blue", "violet", "green", "orange", "red", "yellow");
+            value.PacketEngine = Choice(source, "packetEngine", value.PacketEngine, "winws", "winws2");
+        });
+    }
+
+    public JsonObject ExportPortable()
+    {
+        var copy = (JsonObject)_document.DeepClone();
+        copy.Remove("zapretDir");
+        return copy;
+    }
+
     public void Save(Action<AppSettings> update)
     {
         update(Current);
@@ -86,8 +112,15 @@ public sealed class SettingsStore
         };
     }
 
-    private string Text(string key, string fallback) => _document[key]?.GetValue<string>() is { Length: > 0 } value ? value : fallback;
-    private bool Flag(string key, bool fallback = false) => _document[key]?.GetValue<bool?>() ?? fallback;
+    private string Text(string key, string fallback) => Text(_document, key, fallback);
+    private bool Flag(string key, bool fallback = false) => Flag(_document, key, fallback);
+    private static string Text(JsonObject source, string key, string fallback) => source[key]?.GetValue<string>() is { Length: > 0 } value ? value : fallback;
+    private static bool Flag(JsonObject source, string key, bool fallback = false) => source[key]?.GetValue<bool?>() ?? fallback;
+    private static string Choice(JsonObject source, string key, string fallback, params string[] allowed)
+    {
+        var value = Text(source, key, fallback);
+        return allowed.Contains(value, StringComparer.Ordinal) ? value : fallback;
+    }
     private int Number(string key, int fallback)
     {
         var value = _document[key]?.GetValue<int?>();
