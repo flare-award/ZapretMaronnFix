@@ -20,6 +20,13 @@ jobs:
         run: dotnet build native/ZapretControl.Native/ZapretControl.Native.csproj -c Release --nologo
       - name: Test native data compatibility
         run: dotnet run --project native/ZapretControl.Native.CompatibilityTests/ZapretControl.Native.CompatibilityTests.csproj -c Release
+      - name: Publish self-contained native executable
+        run: dotnet publish native/ZapretControl.Native/ZapretControl.Native.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o native-publish
+      - name: Verify native executable needs no Node runtime
+        shell: pwsh
+        run: |
+          if (-not (Test-Path native-publish/ZapretControl.Native.exe)) { throw 'Native executable was not published' }
+          if (Test-Path native-publish/node.exe) { throw 'Node.js must not be included in the native build' }
       - run: npm ci
         working-directory: app
       - run: npm run build
