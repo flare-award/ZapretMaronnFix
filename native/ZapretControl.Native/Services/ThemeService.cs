@@ -40,6 +40,7 @@ public static class ThemeService
 
     private static void Set(string key, string color)
     {
-        System.Windows.Application.Current.Resources[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+        System.Windows.Application.Current.Resources[key] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
     }
 }
