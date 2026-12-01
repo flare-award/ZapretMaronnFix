@@ -119,7 +119,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(exception.Message, "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show(exception.Message, "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {

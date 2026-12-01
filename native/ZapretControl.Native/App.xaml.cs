@@ -12,7 +12,7 @@ public partial class App : System.Windows.Application
         _singleInstance = new Mutex(true, @"Local\ZapretControlSingleInstanceMutex", out var createdNew);
         if (!createdNew)
         {
-            MessageBox.Show("Zapret Control уже запущен. Откройте его из системного трея.", "Zapret Control",
+            System.Windows.MessageBox.Show("Zapret Control уже запущен. Откройте его из системного трея.", "Zapret Control",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
@@ -20,7 +20,7 @@ public partial class App : System.Windows.Application
 
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show($"Непредвиденная ошибка: {args.Exception.Message}", "Zapret Control",
+            System.Windows.MessageBox.Show($"Непредвиденная ошибка: {args.Exception.Message}", "Zapret Control",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
