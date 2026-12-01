@@ -48,3 +48,20 @@ jobs:
       - name: Compile native launcher
         shell: cmd
         run: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /win32icon:app\host\app.ico /out:ZapretControl.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll app\host\ZapretControl.cs
+      - name: Prepare native Windows acceptance package
+        shell: pwsh
+        run: |
+          New-Item native-acceptance/app/data -ItemType Directory -Force
+          Copy-Item native-publish/ZapretControl.Native.exe native-acceptance/ZapretControl.exe
+          Copy-Item zapret native-acceptance/zapret -Recurse
+          Copy-Item native/WINDOWS-ACCEPTANCE.md native-acceptance/README-NATIVE-TEST.md
+          Copy-Item README.md, CHANGELOG.md native-acceptance
+          "Commit: $env:GITHUB_SHA`nRun: $env:GITHUB_RUN_ID" | Set-Content native-acceptance/BUILD-INFO.txt -Encoding utf8
+          Compress-Archive native-acceptance/* ZapretControl-Native-Acceptance-win-x64.zip -CompressionLevel Optimal
+      - name: Upload native Windows acceptance package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZapretControl-Native-Acceptance-win-x64
+          path: ZapretControl-Native-Acceptance-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
