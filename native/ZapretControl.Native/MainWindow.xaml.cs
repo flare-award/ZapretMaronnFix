@@ -301,7 +301,7 @@ public partial class MainWindow : Window
 
     private void ReloadFiltersClicked(object sender, RoutedEventArgs e) => LoadFilters();
 
-    private static void SelectByTag(ComboBox comboBox, string tag)
+    private static void SelectByTag(System.Windows.Controls.ComboBox comboBox, string tag)
     {
         comboBox.SelectedItem = comboBox.Items.OfType<ComboBoxItem>()
             .FirstOrDefault(item => string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal));
