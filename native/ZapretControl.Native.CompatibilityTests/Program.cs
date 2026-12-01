@@ -80,8 +80,10 @@ try
     var testService = new StrategyTestService(store, new ZapretRunner(), events);
     var targets = testService.ReadTargets();
     Assert(targets.Count == 2 && !targets[0].PingOnly && targets[1].PingOnly && targets[1].Host == "1.1.1.1", "Native target parser failed.");
+    var integrity = new UpdateIntegrityService(root, events).Scan();
+    Assert(integrity.Any(item => item.RelativePath == "zapret/general.bat" && item.Exists) && integrity.Any(item => item.Essential && !item.Exists), "Native selective integrity scan failed.");
 
-    Console.WriteLine("Native compatibility tests passed: settings, snapshot, dual engines, lists, filters, profiles, events and test targets.");
+    Console.WriteLine("Native compatibility tests passed: settings, snapshot, engines, lists, filters, profiles, events, targets and integrity.");
 }
 finally
 {

@@ -23,6 +23,7 @@
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
           <Button x:Name="SettingsNavigation" Content="Настройки" HorizontalContentAlignment="Left" Click="ShowSettings" />
+          <Button x:Name="AboutNavigation" Content="О программе" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowAbout" />
           <TextBlock Text="Native migration preview" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="8,12,0,0" />
         </StackPanel>
       </DockPanel>
@@ -310,6 +311,50 @@
             <TextBlock x:Name="DataPathText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" />
           </StackPanel>
         </Border>
+      </Grid>
+
+      <Grid x:Name="AboutPage" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="О программе" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Zapret Control Native 1.3.0 · C# / .NET 8 / WPF" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,22,0,0">
+          <StackPanel>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="20" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="Обновление программы" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="AppUpdateText" Text="Проверка выполняется только по запросу" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,12" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Проверить обновление" Click="CheckAppUpdateClicked" />
+                  <Button x:Name="DownloadAppUpdateButton" Content="Открыть релиз" IsEnabled="False" Click="DownloadAppUpdateClicked" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="20" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="Обновление Zapret" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="ZapretUpdateText" Text="Проверка актуальной версии Flowseal" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,12" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Проверить Zapret" Click="CheckZapretUpdateClicked" />
+                  <Button x:Name="OpenZapretReleaseButton" Content="Открыть релиз" IsEnabled="False" Click="OpenZapretReleaseClicked" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" Padding="20">
+              <StackPanel>
+                <TextBlock Text="Целостность установки" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="Восстанавливаются только выбранные файлы. Удалённые пользователем стратегии не возвращаются автоматически." Foreground="{StaticResource MutedBrush}" Margin="0,7,0,12" TextWrapping="Wrap" />
+                <ListBox x:Name="IntegrityList" Height="190" SelectionMode="Multiple" Background="#121419" Foreground="{StaticResource TextBrush}" BorderThickness="0" DisplayMemberPath="Summary" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                  <Button Content="Проверить файлы" Click="ScanIntegrityClicked" />
+                  <Button Content="Восстановить выбранные" Click="RestoreIntegrityClicked" />
+                  <TextBlock x:Name="IntegrityStatusText" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
       </Grid>
     </Grid>
   </Grid>

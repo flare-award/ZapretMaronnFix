@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly DiagnosticService _diagnostics;
     private readonly EventLogService _events;
     private readonly StrategyTestService _testService;
+    private readonly UpdateIntegrityService _updates;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
     private bool _hostsDirty;
     private ListDefinition? _activeList;
     private CancellationTokenSource? _testCancellation;
+    private ReleaseInfo? _appRelease;
+    private ReleaseInfo? _zapretRelease;
 
     public MainWindow(string root, SettingsStore settings, ZapretRunner runner, string[] arguments)
     {
@@ -47,6 +50,7 @@ public partial class MainWindow : Window
         _diagnostics = new DiagnosticService(settings.Current.ZapretDir);
         _events = new EventLogService(root, settings);
         _testService = new StrategyTestService(settings, runner, _events);
+        _updates = new UpdateIntegrityService(root, _events);
         InitializeComponent();
 
         _trayState = new Forms.ToolStripMenuItem("Состояние: отключено") { Enabled = false };
@@ -75,6 +79,7 @@ public partial class MainWindow : Window
         LoadFilters();
         ReloadTestStrategies();
         ReloadTestHistory();
+        ScanIntegrity();
         _initializing = false;
         RefreshState();
 
@@ -570,6 +575,73 @@ public partial class MainWindow : Window
 
     private void EventLogExpanded(object sender, RoutedEventArgs e) => EventLogList.ItemsSource = _events.Read();
 
+    private async void CheckAppUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(async () =>
+        {
+            AppUpdateText.Text = "Проверка обновления…";
+            _appRelease = await _updates.CheckAppUpdateAsync();
+            AppUpdateText.Text = $"{_appRelease.Summary}\n{_appRelease.Name}";
+            DownloadAppUpdateButton.IsEnabled = true;
+            _events.Append("update", "Проверено обновление программы", new { _appRelease.Version, _appRelease.UpdateAvailable });
+        });
+    }
+
+    private void DownloadAppUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        if (_appRelease is null) return;
+        try { _updates.DownloadInstaller(_appRelease); }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private async void CheckZapretUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(async () =>
+        {
+            ZapretUpdateText.Text = "Проверка релиза Flowseal…";
+            _zapretRelease = await _updates.CheckZapretUpdateAsync();
+            ZapretUpdateText.Text = $"Последний релиз: {_zapretRelease.Version}\n{_zapretRelease.Name}";
+            OpenZapretReleaseButton.IsEnabled = true;
+            _events.Append("update", "Проверено обновление Zapret", new { _zapretRelease.Version });
+        });
+    }
+
+    private void OpenZapretReleaseClicked(object sender, RoutedEventArgs e)
+    {
+        if (_zapretRelease is null) return;
+        try { _updates.OpenRelease(_zapretRelease); }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void ScanIntegrityClicked(object sender, RoutedEventArgs e) => ScanIntegrity();
+
+    private void ScanIntegrity()
+    {
+        var items = _updates.Scan();
+        IntegrityList.ItemsSource = items;
+        IntegrityList.SelectedItems.Clear();
+        foreach (var missing in items.Where(item => item.Essential && !item.Exists)) IntegrityList.SelectedItems.Add(missing);
+        var missingCount = items.Count(item => !item.Exists);
+        IntegrityStatusText.Text = missingCount == 0 ? "Все файлы на месте" : $"Отсутствует: {missingCount}";
+    }
+
+    private async void RestoreIntegrityClicked(object sender, RoutedEventArgs e)
+    {
+        var selected = IntegrityList.SelectedItems.Cast<IntegrityItem>().Where(item => !item.Exists).ToArray();
+        if (selected.Length == 0) { ShowWarning("Выберите отсутствующие файлы для восстановления."); return; }
+        if (System.Windows.MessageBox.Show($"Восстановить выбранные файлы ({selected.Length}) из репозитория?", "Zapret Control",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        await RunBusyAsync(async () =>
+        {
+            IntegrityStatusText.Text = "Восстановление…";
+            var restored = await _updates.RestoreAsync(selected.Select(item => item.RelativePath).ToArray());
+            IntegrityStatusText.Text = $"Восстановлено: {restored.Count}";
+            ScanIntegrity();
+            ReloadStrategies();
+            ReloadTestStrategies();
+        });
+    }
+
     private void HidePages()
     {
         ConnectionPage.Visibility = Visibility.Collapsed;
@@ -580,6 +652,7 @@ public partial class MainWindow : Window
         TestsPage.Visibility = Visibility.Collapsed;
         ToolsPage.Visibility = Visibility.Collapsed;
         SettingsPage.Visibility = Visibility.Collapsed;
+        AboutPage.Visibility = Visibility.Collapsed;
     }
 
     private void ShowConnection(object sender, RoutedEventArgs e)
@@ -633,6 +706,13 @@ public partial class MainWindow : Window
     {
         HidePages();
         SettingsPage.Visibility = Visibility.Visible;
+    }
+
+    private void ShowAbout(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        AboutPage.Visibility = Visibility.Visible;
+        ScanIntegrity();
     }
 
     private void ShowAndActivate()
