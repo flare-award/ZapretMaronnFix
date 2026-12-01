@@ -135,7 +135,8 @@ public partial class MainWindow : Window
         StatusDescription.Text = running
             ? $"Активен движок {_settings.Current.PacketEngine}"
             : "Выберите стратегию и включите подключение";
-        StatusDot.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(running ? "#64D98B" : "#747A86"));
+        StatusDot.Background = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(running ? "#64D98B" : "#747A86"));
         StartButton.IsEnabled = !_busy && !running && StrategyPicker.SelectedItem is not null;
         StopButton.IsEnabled = !_busy && running;
         StrategyPicker.IsEnabled = !_busy && !running;
@@ -174,8 +175,8 @@ public partial class MainWindow : Window
     {
         ConnectionPage.Visibility = Visibility.Visible;
         SettingsPage.Visibility = Visibility.Collapsed;
-        ConnectionNavigation.Background = (Brush)FindResource("SurfaceRaisedBrush");
-        SettingsNavigation.Background = (Brush)FindResource("SurfaceRaisedBrush");
+        ConnectionNavigation.Background = (System.Windows.Media.Brush)FindResource("SurfaceRaisedBrush");
+        SettingsNavigation.Background = (System.Windows.Media.Brush)FindResource("SurfaceRaisedBrush");
     }
 
     private void ShowSettings(object sender, RoutedEventArgs e)
