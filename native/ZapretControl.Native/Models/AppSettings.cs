@@ -14,4 +14,5 @@ public sealed class AppSettings
     public string Density { get; set; } = "standard";
     public string Accent { get; set; } = "blue";
     public string PacketEngine { get; set; } = "winws2";
+    public int HostsBackupLimit { get; set; } = 5;
 }

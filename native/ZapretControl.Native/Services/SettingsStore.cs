@@ -77,11 +77,17 @@ public sealed class SettingsStore
             Density = Text("density", "standard"),
             Accent = Text("accent", "blue"),
             PacketEngine = engine,
+            HostsBackupLimit = Number("hostsBackupLimit", 5),
         };
     }
 
     private string Text(string key, string fallback) => _document[key]?.GetValue<string>() is { Length: > 0 } value ? value : fallback;
     private bool Flag(string key, bool fallback = false) => _document[key]?.GetValue<bool?>() ?? fallback;
+    private int Number(string key, int fallback)
+    {
+        var value = _document[key]?.GetValue<int?>();
+        return value is >= 0 ? value.Value : fallback;
+    }
     private void Set(string key, string value) => _document[key] = value;
     private void Set(string key, bool value) => _document[key] = value;
 

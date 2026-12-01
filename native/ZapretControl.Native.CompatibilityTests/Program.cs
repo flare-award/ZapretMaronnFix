@@ -39,7 +39,15 @@ try
     Assert(current.Count == 2 && current.Any(item => item.FileName.Contains("YouTube WS")), "winws2 catalog is incorrect.");
     Assert(legacy.Count == 1 && legacy[0].FileName == "general.bat", "Legacy catalog isolation is incorrect.");
 
-    Console.WriteLine("Native compatibility tests passed: shared settings, safety snapshot, dual-engine catalog.");
+    var lists = new ListEditorService(Path.Combine(root, "zapret"));
+    var userList = ListEditorService.Definitions.Single(item => item.Id == "list-general-user");
+    lists.Save(userList, "one.example\ntwo.example");
+    var listBytes = File.ReadAllBytes(Path.Combine(root, "zapret", userList.RelativePath));
+    var listText = System.Text.Encoding.UTF8.GetString(listBytes);
+    Assert(listText == "one.example\r\ntwo.example\r\n", "Native list editor must preserve CRLF files.");
+    Assert(lists.CountEntries(userList) == 2, "Native list entry count is incorrect.");
+
+    Console.WriteLine("Native compatibility tests passed: shared settings, safety snapshot, dual-engine catalog, list editor.");
 }
 finally
 {

@@ -16,8 +16,8 @@
           <Button x:Name="ConnectionNavigation" Content="Подключение" HorizontalContentAlignment="Left" Background="#29313E" Click="ShowConnection" />
           <Button Content="Профили" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
           <Button Content="Фильтры" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
-          <Button Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
-          <Button Content="Hosts" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
+          <Button x:Name="ListsNavigation" Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowLists" />
+          <Button x:Name="HostsNavigation" Content="Hosts" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowHosts" />
           <Button Content="Инструменты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
           <Button Content="Тесты" HorizontalContentAlignment="Left" Margin="0,7,8,0" IsEnabled="False" />
         </StackPanel>
@@ -66,6 +66,75 @@
             Настройки и пользовательские списки читаются из прежнего app/data и zapret/lists. Перед первым использованием создана отдельная резервная копия, поэтому возврат к версии 1.2.1 остаётся безопасным.
           </TextBlock>
         </Border>
+      </Grid>
+
+      <Grid x:Name="ListsPage" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Списки" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Текстовый редактор списков Zapret" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,24,0,12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+          <ComboBox x:Name="ListPicker" DisplayMemberPath="Title" SelectionChanged="ListChanged" />
+          <StackPanel Grid.Column="1" Margin="16,0,0,0">
+            <TextBlock x:Name="ListFileName" FontWeight="SemiBold" />
+            <TextBlock x:Name="ListMetaText" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,3,0,0" />
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" CornerRadius="14" Padding="3">
+          <TextBox x:Name="ListTextEditor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                   Background="#121419" Foreground="{StaticResource TextBrush}" BorderThickness="0" Padding="15"
+                   FontFamily="Consolas" FontSize="13" TextChanged="ListTextChanged" />
+        </Border>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,14,0,0">
+          <Button x:Name="SaveListButton" Content="Сохранить" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="SaveListClicked" />
+          <Button Content="Перечитать" Click="ReloadListClicked" />
+          <TextBlock x:Name="ListSaveState" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+        </StackPanel>
+      </Grid>
+
+      <Grid x:Name="HostsPage" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Hosts" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock x:Name="HostsPathText" Foreground="{StaticResource MutedBrush}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Border Grid.Row="1" Background="#221F18" CornerRadius="12" Padding="13" Margin="0,20,0,12">
+          <TextBlock Text="Перед каждым сохранением автоматически создаётся резервная копия. После записи очищается DNS-кэш Windows." Foreground="#E2C98A" TextWrapping="Wrap" />
+        </Border>
+        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" CornerRadius="14" Padding="3">
+          <TextBox x:Name="HostsTextEditor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                   Background="#121419" Foreground="{StaticResource TextBrush}" BorderThickness="0" Padding="15"
+                   FontFamily="Consolas" FontSize="13" TextChanged="HostsTextChanged" />
+        </Border>
+        <Grid Grid.Row="3" Margin="0,14,0,0">
+          <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+          <DockPanel>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+              <Button x:Name="SaveHostsButton" Content="Сохранить Hosts" Background="{StaticResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="SaveHostsClicked" />
+              <Button Content="Перечитать" Click="ReloadHostsClicked" />
+            </StackPanel>
+            <TextBlock x:Name="HostsSaveState" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <DockPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock Text="Резервная копия" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Button Content="Восстановить" DockPanel.Dock="Right" Margin="8,0,0,0" Click="RestoreHostsClicked" />
+            <ComboBox x:Name="HostsBackupPicker" DisplayMemberPath="Name" />
+          </DockPanel>
+        </Grid>
       </Grid>
 
       <Grid x:Name="SettingsPage" Visibility="Collapsed">

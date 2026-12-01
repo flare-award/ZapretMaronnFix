@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     private readonly string _root;
     private readonly SettingsStore _settings;
     private readonly ZapretRunner _runner;
+    private readonly ListEditorService _listEditor;
+    private readonly HostsEditorService _hostsEditor;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -22,12 +24,18 @@ public partial class MainWindow : Window
     private bool _initializing = true;
     private bool _busy;
     private bool _allowExit;
+    private bool _loadingText;
+    private bool _listDirty;
+    private bool _hostsDirty;
+    private ListDefinition? _activeList;
 
     public MainWindow(string root, SettingsStore settings, ZapretRunner runner, string[] arguments)
     {
         _root = root;
         _settings = settings;
         _runner = runner;
+        _listEditor = new ListEditorService(settings.Current.ZapretDir);
+        _hostsEditor = new HostsEditorService(root, settings.Current.HostsBackupLimit);
         InitializeComponent();
 
         _trayState = new Forms.ToolStripMenuItem("Состояние: отключено") { Enabled = false };
@@ -48,6 +56,10 @@ public partial class MainWindow : Window
 
         LoadSettingsIntoControls();
         ReloadStrategies();
+        ListPicker.ItemsSource = ListEditorService.Definitions;
+        ListPicker.SelectedIndex = 0;
+        HostsPathText.Text = _hostsEditor.HostsPath;
+        ReloadHostsBackups();
         _initializing = false;
         RefreshState();
 
@@ -171,17 +183,158 @@ public partial class MainWindow : Window
         });
     }
 
+    private void ListChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingText || ListPicker.SelectedItem is not ListDefinition selected) return;
+        if (_listDirty && _activeList is not null && !ConfirmDiscard("списка"))
+        {
+            _loadingText = true;
+            ListPicker.SelectedItem = _activeList;
+            _loadingText = false;
+            return;
+        }
+        LoadList(selected);
+    }
+
+    private void LoadList(ListDefinition definition)
+    {
+        _loadingText = true;
+        _activeList = definition;
+        ListTextEditor.Text = _listEditor.Read(definition);
+        ListFileName.Text = definition.FileName;
+        ListMetaText.Text = $"{definition.Group} · {_listEditor.CountEntries(definition)} записей";
+        _listDirty = false;
+        SaveListButton.IsEnabled = false;
+        ListSaveState.Text = "";
+        _loadingText = false;
+    }
+
+    private void ListTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingText) return;
+        _listDirty = true;
+        SaveListButton.IsEnabled = true;
+        ListSaveState.Text = "Есть несохранённые изменения";
+    }
+
+    private void SaveListClicked(object sender, RoutedEventArgs e)
+    {
+        if (_activeList is null) return;
+        try
+        {
+            _listEditor.Save(_activeList, ListTextEditor.Text);
+            LoadList(_activeList);
+            ListSaveState.Text = "Сохранено";
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void ReloadListClicked(object sender, RoutedEventArgs e)
+    {
+        if (_activeList is null || (_listDirty && !ConfirmDiscard("списка"))) return;
+        LoadList(_activeList);
+    }
+
+    private void HostsTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingText) return;
+        _hostsDirty = true;
+        SaveHostsButton.IsEnabled = true;
+        HostsSaveState.Text = "Есть несохранённые изменения";
+    }
+
+    private void LoadHosts()
+    {
+        _loadingText = true;
+        HostsTextEditor.Text = _hostsEditor.Read();
+        _hostsDirty = false;
+        SaveHostsButton.IsEnabled = false;
+        HostsSaveState.Text = "";
+        _loadingText = false;
+        ReloadHostsBackups();
+    }
+
+    private void SaveHostsClicked(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            "Сохранить изменения системного файла Hosts? Перед записью будет создана резервная копия.",
+            "Zapret Control", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        try
+        {
+            _hostsEditor.Save(HostsTextEditor.Text);
+            LoadHosts();
+            HostsSaveState.Text = "Сохранено, DNS-кэш очищен";
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void ReloadHostsClicked(object sender, RoutedEventArgs e)
+    {
+        if (_hostsDirty && !ConfirmDiscard("Hosts")) return;
+        LoadHosts();
+    }
+
+    private void RestoreHostsClicked(object sender, RoutedEventArgs e)
+    {
+        if (HostsBackupPicker.SelectedItem is not FileInfo backup) return;
+        var answer = System.Windows.MessageBox.Show(
+            $"Восстановить Hosts из {backup.Name}? Текущее содержимое также будет сохранено.",
+            "Zapret Control", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        try
+        {
+            _hostsEditor.Restore(backup.Name);
+            LoadHosts();
+            HostsSaveState.Text = "Резервная копия восстановлена";
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void ReloadHostsBackups()
+    {
+        HostsBackupPicker.ItemsSource = _hostsEditor.Backups();
+        HostsBackupPicker.SelectedIndex = HostsBackupPicker.Items.Count > 0 ? 0 : -1;
+    }
+
+    private bool ConfirmDiscard(string section) => System.Windows.MessageBox.Show(
+        $"Отменить несохранённые изменения {section}?", "Zapret Control",
+        MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+    private static void ShowWarning(string message) => System.Windows.MessageBox.Show(
+        message, "Zapret Control", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    private void HidePages()
+    {
+        ConnectionPage.Visibility = Visibility.Collapsed;
+        ListsPage.Visibility = Visibility.Collapsed;
+        HostsPage.Visibility = Visibility.Collapsed;
+        SettingsPage.Visibility = Visibility.Collapsed;
+    }
+
     private void ShowConnection(object sender, RoutedEventArgs e)
     {
+        HidePages();
         ConnectionPage.Visibility = Visibility.Visible;
-        SettingsPage.Visibility = Visibility.Collapsed;
-        ConnectionNavigation.Background = (System.Windows.Media.Brush)FindResource("SurfaceRaisedBrush");
-        SettingsNavigation.Background = (System.Windows.Media.Brush)FindResource("SurfaceRaisedBrush");
+    }
+
+    private void ShowLists(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        ListsPage.Visibility = Visibility.Visible;
+        if (_activeList is null && ListPicker.SelectedItem is ListDefinition selected) LoadList(selected);
+    }
+
+    private void ShowHosts(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        HostsPage.Visibility = Visibility.Visible;
+        if (!_hostsDirty && string.IsNullOrEmpty(HostsTextEditor.Text)) LoadHosts();
     }
 
     private void ShowSettings(object sender, RoutedEventArgs e)
     {
-        ConnectionPage.Visibility = Visibility.Collapsed;
+        HidePages();
         SettingsPage.Visibility = Visibility.Visible;
     }
 
@@ -208,6 +361,10 @@ public partial class MainWindow : Window
     {
         await Dispatcher.InvokeAsync(async () =>
         {
+            if ((_listDirty || _hostsDirty) && System.Windows.MessageBox.Show(
+                    "Выйти и отменить несохранённые изменения?", "Zapret Control",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
             _allowExit = true;
             _stateTimer.Stop();
             await _runner.ShutdownAsync();
@@ -219,10 +376,11 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!_allowExit && _settings.Current.MinimizeToTrayOnClose)
+        if (!_allowExit)
         {
             e.Cancel = true;
-            Hide();
+            if (_settings.Current.MinimizeToTrayOnClose) Hide();
+            else _ = ExitFromTrayAsync();
             return;
         }
         _tray.Visible = false;
