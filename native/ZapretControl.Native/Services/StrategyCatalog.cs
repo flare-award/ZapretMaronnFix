@@ -10,9 +10,14 @@ public static partial class StrategyCatalog
         var directory = engine == "winws" ? Path.Combine(zapretDirectory, "legacy") : zapretDirectory;
         if (!Directory.Exists(directory)) return [];
 
-        return Directory.EnumerateFiles(directory, "general*.bat", SearchOption.TopDirectoryOnly)
+        var standard = Directory.EnumerateFiles(directory, "general*.bat", SearchOption.TopDirectoryOnly);
+        var executable = engine == "winws" ? "winws.exe" : "winws2.exe";
+        var custom = Directory.EnumerateFiles(zapretDirectory, "custom - *.bat", SearchOption.TopDirectoryOnly)
+            .Where(path => File.ReadAllText(path).Contains(executable, StringComparison.OrdinalIgnoreCase));
+        return standard.Concat(custom)
             .Select(path => new StrategyItem(Path.GetFileName(path), DisplayName(Path.GetFileName(path)), path))
-            .OrderBy(item => NaturalSortKey(item.DisplayName), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => item.FileName.StartsWith("custom -", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            .ThenBy(item => NaturalSortKey(item.DisplayName), StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 

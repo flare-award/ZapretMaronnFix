@@ -43,6 +43,12 @@ try
     var legacy = StrategyCatalog.Read(Path.Combine(root, "zapret"), "winws");
     Assert(current.Count == 2 && current.Any(item => item.FileName.Contains("YouTube WS")), "winws2 catalog is incorrect.");
     Assert(legacy.Count == 1 && legacy[0].FileName == "general.bat", "Legacy catalog isolation is incorrect.");
+    File.WriteAllText(Path.Combine(root, "zapret", "bin", "winws2.exe"), "fixture");
+    var customStrategies = new CustomStrategyService(Path.Combine(root, "zapret"));
+    var customName = customStrategies.Save("Моя проверка", "--wf-tcp=443\n--filter-tcp=443 --dpi-desync=fake", "winws2", null);
+    Assert(StrategyCatalog.Read(Path.Combine(root, "zapret"), "winws2").Any(item => item.FileName == customName), "Custom strategy is missing from the catalog.");
+    Assert(customStrategies.Read(customName, "winws2").Arguments.Contains("--dpi-desync=fake"), "Custom strategy editor roundtrip failed.");
+    customStrategies.Delete(customName);
 
     var lists = new ListEditorService(Path.Combine(root, "zapret"));
     var userList = ListEditorService.Definitions.Single(item => item.Id == "list-general-user");
@@ -84,7 +90,7 @@ try
     Assert(integrity.Any(item => item.RelativePath == "zapret/general.bat" && item.Exists) && integrity.Any(item => item.Essential && !item.Exists), "Native selective integrity scan failed.");
     Assert(ThemeService.AccentColor("red") == "#FF7B86" && ThemeService.AccentColor("yellow") == "#E5C95B", "Native accent palette is incomplete.");
 
-    Console.WriteLine("Native compatibility tests passed: settings, snapshot, engines, lists, filters, profiles, events, targets, integrity and themes.");
+    Console.WriteLine("Native compatibility tests passed: settings, snapshot, engines, custom strategies, lists, filters, profiles, events, targets, integrity and themes.");
 }
 finally
 {

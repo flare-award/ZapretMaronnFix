@@ -14,6 +14,7 @@
         <StackPanel DockPanel.Dock="Top">
           <TextBlock Text="Zapret Control" FontSize="19" FontWeight="SemiBold" Margin="8,8,8,24" />
           <Button x:Name="ConnectionNavigation" Content="Подключение" HorizontalContentAlignment="Left" Background="#29313E" Click="ShowConnection" />
+          <Button x:Name="StrategiesNavigation" Content="Стратегии" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowStrategies" />
           <Button x:Name="ProfilesNavigation" Content="Профили" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowProfiles" />
           <Button x:Name="FiltersNavigation" Content="Фильтры" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowFilters" />
           <Button x:Name="ListsNavigation" Content="Списки" HorizontalContentAlignment="Left" Margin="0,7,8,0" Click="ShowLists" />
@@ -67,6 +68,30 @@
             Настройки и пользовательские списки читаются из прежнего app/data и zapret/lists. Перед первым использованием создана отдельная резервная копия, поэтому возврат к версии 1.2.1 остаётся безопасным.
           </TextBlock>
         </Border>
+      </Grid>
+
+      <Grid x:Name="StrategiesPage" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Стратегии" FontSize="28" FontWeight="SemiBold" />
+          <TextBlock Text="Безопасное создание пользовательских стратегий без service_install" Foreground="{DynamicResource MutedBrush}" Margin="0,7,0,0" />
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,22,0,12">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <StackPanel><TextBlock Text="Основа" Foreground="{DynamicResource MutedBrush}" /><ComboBox x:Name="StrategyEditorSource" Margin="0,6,0,0" DisplayMemberPath="DisplayName" SelectionChanged="StrategyEditorSourceChanged" /></StackPanel>
+          <StackPanel Grid.Column="2"><TextBlock Text="Название" Foreground="{DynamicResource MutedBrush}" /><TextBox x:Name="StrategyEditorTitle" Margin="0,6,0,0" Padding="10,8" /></StackPanel>
+        </Grid>
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="18">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Аргументы winws" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <TextBox x:Name="StrategyEditorArguments" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12" Padding="12" />
+          </DockPanel>
+        </Border>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+          <Button x:Name="DeleteCustomStrategyButton" DockPanel.Dock="Right" Content="Удалить пользовательскую" Foreground="{DynamicResource DangerBrush}" Click="DeleteCustomStrategyClicked" />
+          <Button Content="Сохранить как пользовательскую" Background="{DynamicResource AccentBrush}" Foreground="#101114" FontWeight="SemiBold" Click="SaveCustomStrategyClicked" />
+          <TextBlock Text="Опасные команды оболочки блокируются" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </DockPanel>
       </Grid>
 
       <Grid x:Name="ProfilesPage" Visibility="Collapsed">

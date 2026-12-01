@@ -95,6 +95,13 @@ public sealed class ProfileStore
         if (_settings.Current.ActiveProfileId == id) Activate("default");
     }
 
+    public void ReplaceStrategyReferences(string removedStrategy, string fallback)
+    {
+        foreach (var node in _document.OfType<JsonObject>().Where(node => Text(node, "strategy", "").Equals(removedStrategy, StringComparison.OrdinalIgnoreCase)))
+            node["strategy"] = fallback;
+        Save();
+    }
+
     public void SyncActiveSnapshot()
     {
         var id = _settings.Current.ActiveProfileId;

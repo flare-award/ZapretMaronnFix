@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private readonly UpdateIntegrityService _updates;
     private readonly StartupService _startup;
     private readonly ConfigurationBackupService _configuration;
+    private readonly CustomStrategyService _customStrategies;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayState;
     private readonly Forms.ToolStripMenuItem _trayToggle;
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _testCancellation;
     private ReleaseInfo? _appRelease;
     private ReleaseInfo? _zapretRelease;
+    private string? _editingCustomStrategy;
 
     public MainWindow(string root, SettingsStore settings, ZapretRunner runner, string[] arguments)
     {
@@ -55,6 +57,7 @@ public partial class MainWindow : Window
         _updates = new UpdateIntegrityService(root, _events);
         _startup = new StartupService();
         _configuration = new ConfigurationBackupService(settings, _profiles, _listEditor, _filters, _events);
+        _customStrategies = new CustomStrategyService(settings.Current.ZapretDir);
         ThemeService.Apply(settings.Current, this);
         InitializeComponent();
         ApplyDensity();
@@ -77,6 +80,7 @@ public partial class MainWindow : Window
 
         LoadSettingsIntoControls();
         ReloadStrategies();
+        ReloadStrategyEditor();
         ListPicker.ItemsSource = ListEditorService.Definitions;
         ListPicker.SelectedIndex = 0;
         HostsPathText.Text = _hostsEditor.HostsPath;
@@ -128,6 +132,67 @@ public partial class MainWindow : Window
         StrategyPicker.ItemsSource = strategies;
         StrategyPicker.SelectedItem = strategies.FirstOrDefault(item =>
             item.FileName.Equals(_settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase)) ?? strategies.FirstOrDefault();
+    }
+
+    private void ReloadStrategyEditor(string? select = null)
+    {
+        var strategies = StrategyCatalog.Read(_settings.Current.ZapretDir, _settings.Current.PacketEngine);
+        StrategyEditorSource.ItemsSource = strategies;
+        StrategyEditorSource.SelectedItem = strategies.FirstOrDefault(item => item.FileName.Equals(select ?? _settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase))
+            ?? strategies.FirstOrDefault();
+    }
+
+    private void StrategyEditorSourceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (StrategyEditorSource.SelectedItem is not StrategyItem strategy) return;
+        try
+        {
+            var source = _customStrategies.Read(strategy.FileName, _settings.Current.PacketEngine);
+            StrategyEditorTitle.Text = source.Title;
+            StrategyEditorArguments.Text = source.Arguments;
+            _editingCustomStrategy = source.IsCustom ? source.FileName : null;
+            DeleteCustomStrategyButton.IsEnabled = source.IsCustom;
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void SaveCustomStrategyClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var saved = _customStrategies.Save(StrategyEditorTitle.Text, StrategyEditorArguments.Text,
+                _settings.Current.PacketEngine, _editingCustomStrategy);
+            _settings.Save(value => value.SelectedStrategy = saved);
+            _profiles.SyncActiveSnapshot();
+            ReloadStrategies();
+            ReloadStrategyEditor(saved);
+            ReloadTestStrategies();
+            _events.Append("strategy", "Пользовательская стратегия сохранена", new { strategy = saved, engine = _settings.Current.PacketEngine });
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
+    }
+
+    private void DeleteCustomStrategyClicked(object sender, RoutedEventArgs e)
+    {
+        if (_editingCustomStrategy is null) return;
+        if (System.Windows.MessageBox.Show($"Удалить {_editingCustomStrategy}?", "Zapret Control", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            var removed = _editingCustomStrategy;
+            _customStrategies.Delete(removed);
+            var remaining = StrategyCatalog.Read(_settings.Current.ZapretDir, _settings.Current.PacketEngine);
+            var fallback = remaining.FirstOrDefault(item => item.FileName.Equals("general (ALT11).bat", StringComparison.OrdinalIgnoreCase))?.FileName
+                ?? remaining.FirstOrDefault()?.FileName ?? throw new InvalidOperationException("Не осталось доступных стратегий.");
+            _settings.Save(value => value.SelectedStrategy = fallback);
+            _profiles.ReplaceStrategyReferences(removed, fallback);
+            _editingCustomStrategy = null;
+            ReloadStrategies();
+            ReloadStrategyEditor(fallback);
+            ReloadProfiles();
+            ReloadTestStrategies();
+            _events.Append("strategy", "Пользовательская стратегия удалена", new { strategy = removed, fallback });
+        }
+        catch (Exception exception) { ShowWarning(exception.Message); }
     }
 
     private async void StartClicked(object sender, RoutedEventArgs e) => await StartSelectedAsync();
@@ -205,6 +270,7 @@ public partial class MainWindow : Window
         if (_initializing || EnginePicker.SelectedItem is not ComboBoxItem item || item.Tag is not string engine) return;
         _settings.Save(value => value.PacketEngine = engine);
         ReloadStrategies();
+        ReloadStrategyEditor();
         ReloadTestStrategies();
     }
 
@@ -314,6 +380,7 @@ public partial class MainWindow : Window
             ThemeService.Apply(_settings.Current, this);
             ApplyDensity();
             ReloadStrategies();
+            ReloadStrategyEditor();
             ReloadProfiles();
             LoadFilters();
             ListPicker.Items.Refresh();
@@ -761,6 +828,7 @@ public partial class MainWindow : Window
     private void HidePages()
     {
         ConnectionPage.Visibility = Visibility.Collapsed;
+        StrategiesPage.Visibility = Visibility.Collapsed;
         ProfilesPage.Visibility = Visibility.Collapsed;
         FiltersPage.Visibility = Visibility.Collapsed;
         ListsPage.Visibility = Visibility.Collapsed;
@@ -775,6 +843,13 @@ public partial class MainWindow : Window
     {
         HidePages();
         ConnectionPage.Visibility = Visibility.Visible;
+    }
+
+    private void ShowStrategies(object sender, RoutedEventArgs e)
+    {
+        HidePages();
+        StrategiesPage.Visibility = Visibility.Visible;
+        ReloadStrategyEditor(_editingCustomStrategy);
     }
 
     private void ShowProfiles(object sender, RoutedEventArgs e)
