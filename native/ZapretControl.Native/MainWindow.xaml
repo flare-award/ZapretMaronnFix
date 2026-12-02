@@ -20,12 +20,10 @@
           <Button x:Name="ListsNavigation" Content="Списки" Style="{StaticResource NavigationButton}" Click="ShowLists" />
           <Button x:Name="HostsNavigation" Content="Hosts" Style="{StaticResource NavigationButton}" Click="ShowHosts" />
           <Button x:Name="ToolsNavigation" Content="Инструменты" Style="{StaticResource NavigationButton}" Click="ShowTools" />
-        </StackPanel>
-        <StackPanel DockPanel.Dock="Bottom">
           <Button x:Name="SettingsNavigation" Content="Настройки" Style="{StaticResource NavigationButton}" Click="ShowSettings" />
           <Button x:Name="AboutNavigation" Content="О программе" Style="{StaticResource NavigationButton}" Click="ShowAbout" />
-          <TextBlock Text="Zapret Control Native" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="10,12,0,0" />
         </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="Zapret Control Native" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="10,12,0,0" />
       </DockPanel>
     </Border>
 
