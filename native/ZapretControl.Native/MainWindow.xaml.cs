@@ -154,7 +154,7 @@ public partial class MainWindow : Window
         ConnectionStrategyList.ItemsSource = filtered;
         ConnectionStrategyList.SelectedItem = filtered.FirstOrDefault(item =>
             item.FileName.Equals(selectedFile ?? _settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase));
-        StrategyCountText.Text = $"Показано {filtered.Count} из {_connectionStrategies.Count}";
+        StrategyCountText.Text = $"Показано {filtered.Length} из {_connectionStrategies.Count}";
     }
 
     private void ReloadStrategyEditor(string? select = null)
