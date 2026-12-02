@@ -13,20 +13,6 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-      - name: Build native WPF migration
-        run: dotnet build native/ZapretControl.Native/ZapretControl.Native.csproj -c Release --nologo
-      - name: Test native data compatibility
-        run: dotnet run --project native/ZapretControl.Native.CompatibilityTests/ZapretControl.Native.CompatibilityTests.csproj -c Release
-      - name: Publish self-contained native executable
-        run: dotnet publish native/ZapretControl.Native/ZapretControl.Native.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o native-publish
-      - name: Verify native executable needs no Node runtime
-        shell: pwsh
-        run: |
-          if (-not (Test-Path native-publish/ZapretControl.Native.exe)) { throw 'Native executable was not published' }
-          if (Test-Path native-publish/node.exe) { throw 'Node.js must not be included in the native build' }
       - run: npm ci
         working-directory: app
       - run: npm run build
@@ -45,23 +31,6 @@ jobs:
       - name: Validate PowerShell
         shell: powershell
         run: $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'app/host/NativeServer.ps1'), [ref]$null, [ref]$errors); if ($errors.Count) { $errors | Format-List; exit 1 }
-      - name: Compile native launcher
+      - name: Compile desktop launcher
         shell: cmd
         run: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /win32icon:app\host\app.ico /out:ZapretControl.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll app\host\ZapretControl.cs
-      - name: Prepare native Windows acceptance package
-        shell: pwsh
-        run: |
-          New-Item native-acceptance/app/data -ItemType Directory -Force
-          Copy-Item native-publish/ZapretControl.Native.exe native-acceptance/ZapretControl.exe
-          Copy-Item zapret native-acceptance/zapret -Recurse
-          Copy-Item native/WINDOWS-ACCEPTANCE.md native-acceptance/README-NATIVE-TEST.md
-          Copy-Item README.md, CHANGELOG.md native-acceptance
-          "Commit: $env:GITHUB_SHA`nRun: $env:GITHUB_RUN_ID" | Set-Content native-acceptance/BUILD-INFO.txt -Encoding utf8
-          Compress-Archive native-acceptance/* ZapretControl-Native-Acceptance-win-x64.zip -CompressionLevel Optimal
-      - name: Upload native Windows acceptance package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ZapretControl-Native-Acceptance-win-x64
-          path: ZapretControl-Native-Acceptance-win-x64.zip
-          if-no-files-found: error
-          retention-days: 14
