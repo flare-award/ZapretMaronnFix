@@ -159,7 +159,7 @@ export const ListsView: React.FC<ListsViewProps> = ({ state, onStateUpdated, onN
                 return (
                   <button key={lm.id} type="button" className={`list-selector-item ${active ? 'active' : ''}`} onClick={() => selectList(lm.id)}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <span className="mono" style={{ fontWeight: 600, fontSize: '12px' }}>{fileName}</span>
+                      <span className="list-file-name">{fileName}</span>
                       <span className="score-pill">{lm.entriesCount}</span>
                     </div>
                   </button>

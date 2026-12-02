@@ -514,6 +514,19 @@ function readRemoteChangelogFromArchive(sha) {
   }
 }
 
+function readLocalPackageVersion() {
+  try { return JSON.parse(fs.readFileSync(path.join(APP_DIR, 'package.json'), 'utf8')).version || null; } catch { return null; }
+}
+
+function compareVersions(a, b) {
+  const left = String(a || '').replace(/^v/i, '').split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const right = String(b || '').replace(/^v/i, '').split('.').map((part) => Number.parseInt(part, 10) || 0);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    if ((left[i] || 0) !== (right[i] || 0)) return (left[i] || 0) > (right[i] || 0) ? 1 : -1;
+  }
+  return 0;
+}
+
 async function detectLocalGitHead() {
   try {
     const gitDir = path.join(REPO_ROOT, '.git');
@@ -567,7 +580,13 @@ async function performProgramUpdateCheck() {
     }
   }
 
-  const updateAvailable = changedFilesCount > 0;
+  const localVersion = readLocalPackageVersion();
+  const remoteVersion = remoteChangelog?.version || null;
+  // Portable/release builds do not carry Git metadata. Source-file differences within the
+  // same published version are not an update and previously caused false positives.
+  const sameOrOlderRelease = !gitHead && localVersion && remoteVersion && compareVersions(localVersion, remoteVersion) >= 0;
+  const updateAvailable = changedFilesCount > 0 && !sameOrOlderRelease;
+  if (sameOrOlderRelease) { changedFilesCount = 0; changedSample.length = 0; }
   let updatedState = localState;
   if (!updateAvailable) {
     updatedState = writeLocalAppUpdateState({

@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS = {
   autoRestartOnFilterChange: true,
   autoRestartOnCrash: true,
   autoCheckUpdates: true,
+  autoCheckAppUpdates: true,
   showWinwsConsole: false,
   showBestStrategyCards: true,
   connectLayout: 'split',
@@ -94,7 +95,7 @@ const DEFAULT_SETTINGS = {
   engineUpgradePromptSeen: true,
   skippedZapretVersion: null,
   onboardingCompleted: false,
-  trackStrategyHistory: true,
+  trackStrategyHistory: false,
   eventLogEnabled: true,
   efficientBackgroundMode: true,
   testHistoryLimit: 20,
@@ -107,7 +108,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'list-general-user',
     title: 'Мои сайты для обхода',
-    subtitle: 'Личный список доменов (сохраняется при обновлениях)',
+    subtitle: 'Свой список доменов, к которым применяется обход',
     relPath: 'lists/list-general-user.txt',
     kind: 'domains',
     isUser: true,
@@ -115,7 +116,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'list-exclude-user',
     title: 'Мои исключения сайтов',
-    subtitle: 'Сайты, к которым обход не применяется',
+    subtitle: 'Свой список исключенных доменов, к которым обход не применяется',
     relPath: 'lists/list-exclude-user.txt',
     kind: 'domains',
     isUser: true,
@@ -123,7 +124,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'ipset-exclude-user',
     title: 'Мои исключения IP',
-    subtitle: 'IP-адреса и подсети без обработки',
+    subtitle: 'Свой список исключенных IP-адресов и подсетей, к которым обход не применяется',
     relPath: 'lists/ipset-exclude-user.txt',
     kind: 'ipset',
     isUser: true,
@@ -131,7 +132,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'list-general',
     title: 'Основной список (list-general)',
-    subtitle: 'Базовые домены Discord, Cloudflare и других сервисов',
+    subtitle: 'Базовый список доменов, к которым применяется обход',
     relPath: 'lists/list-general.txt',
     kind: 'domains',
     isUser: false,
@@ -147,7 +148,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'list-exclude',
     title: 'Базовые исключения',
-    subtitle: 'Сайты и сервисы РФ, работающие напрямую',
+    subtitle: 'Базовый список исключенных доменов, к которым обход не применяется',
     relPath: 'lists/list-exclude.txt',
     kind: 'domains',
     isUser: false,
@@ -155,7 +156,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'ipset-exclude',
     title: 'Базовые исключения IP',
-    subtitle: 'Локальные и системные подсети',
+    subtitle: 'Базовый список исключенных IP-адресов и подсетей, к которым обход не применяется',
     relPath: 'lists/ipset-exclude.txt',
     kind: 'ipset',
     isUser: false,
@@ -163,7 +164,7 @@ export const LIST_DEFINITIONS = [
   {
     id: 'targets',
     title: 'Цели проверки (targets.txt)',
-    subtitle: 'Адреса сервисов для вкладки "Тесты"',
+    subtitle: 'Список сервисов для теста стратегий',
     relPath: 'utils/targets.txt',
     kind: 'targets',
     isUser: false,
@@ -270,11 +271,11 @@ export function loadSettings() {
       merged.autoRestartOnCrash = merged.autoRestartOnCrash !== false;
       if (!['dark', 'light', 'system'].includes(merged.theme)) merged.theme = 'dark';
       if (!['compact', 'standard', 'comfortable'].includes(merged.density)) merged.density = 'standard';
-      if (!['blue', 'violet', 'green', 'orange', 'red', 'yellow'].includes(merged.accent)) merged.accent = 'blue';
+      if (!['blue', 'violet', 'green', 'orange', 'red', 'yellow', 'pink', 'cyan'].includes(merged.accent)) merged.accent = 'blue';
       if (!['winws', 'winws2'].includes(merged.packetEngine)) merged.packetEngine = 'winws2';
       merged.engineUpgradePromptSeen = merged.engineUpgradePromptSeen === true;
       merged.onboardingCompleted = merged.onboardingCompleted === true;
-      merged.trackStrategyHistory = merged.trackStrategyHistory !== false;
+      merged.trackStrategyHistory = merged.trackStrategyHistory === true;
       merged.eventLogEnabled = merged.eventLogEnabled !== false;
       merged.efficientBackgroundMode = merged.efficientBackgroundMode !== false;
       for (const [key, fallback] of [['testHistoryLimit', 20], ['eventLogLimit', 200], ['hostsBackupLimit', 5]]) {
@@ -3037,6 +3038,7 @@ export function importFullConfig(zapretDir, bundle) {
       'autoRestartOnFilterChange',
       'autoRestartOnCrash',
       'autoCheckUpdates',
+      'autoCheckAppUpdates',
       'showWinwsConsole',
       'showBestStrategyCards',
       'onboardingCompleted',
@@ -3064,7 +3066,7 @@ export function importFullConfig(zapretDir, bundle) {
     for (const key of ['testHistoryLimit', 'eventLogLimit', 'hostsBackupLimit']) {
       if (Number.isFinite(Number(bundle.settings[key])) && Number(bundle.settings[key]) >= 0) allowedPatch[key] = Math.floor(Number(bundle.settings[key]));
     }
-    if (['blue', 'violet', 'green', 'orange', 'red', 'yellow'].includes(bundle.settings.accent)) {
+    if (['blue', 'violet', 'green', 'orange', 'red', 'yellow', 'pink', 'cyan'].includes(bundle.settings.accent)) {
       allowedPatch.accent = bundle.settings.accent;
     }
     if (typeof bundle.settings.skippedZapretVersion === 'string') {

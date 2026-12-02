@@ -75,9 +75,6 @@ export const HostsView: React.FC<HostsViewProps> = ({ onNotify }) => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 12, color: 'var(--m3-text-secondary)' }}>
-            Официальные записи добавляются в отдельный управляемый блок. Перед сохранением автоматически создаётся копия.
-          </div>
           {backups.length > 0 && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
               <RotateCcw size={14} /> Восстановить:

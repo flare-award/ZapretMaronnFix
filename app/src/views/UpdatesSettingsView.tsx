@@ -330,12 +330,12 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
     {
       key: 'autoCheckUpdates',
       title: 'Проверять обновления при запуске',
-      desc: 'Фоновая проверка новых версий программы и Zapret',
+      desc: 'Фоновая проверка новых версий компонентов Zapret',
     },
     {
       key: 'trackStrategyHistory',
       title: 'История работоспособности стратегий',
-      desc: 'Показывает последний реальный результат и дату проверки; включено по умолчанию',
+      desc: 'Показывает последний реальный результат и дату проверки; выключено по умолчанию',
     },
     {
       key: 'eventLogEnabled',
@@ -430,6 +430,14 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
               </div>
             )}
 
+            <div className="m3-switch-row about-auto-update">
+              <div className="m3-switch-info">
+                <div className="m3-switch-title">Автоматически проверять обновления программы</div>
+                <div className="m3-switch-desc">Проверка выполняется в фоне при запуске Zapret Control</div>
+              </div>
+              <button type="button" role="switch" aria-checked={settings.autoCheckAppUpdates} className={`m3-switch ${settings.autoCheckAppUpdates ? 'checked' : ''}`} onClick={() => onUpdateSettings({ autoCheckAppUpdates: !settings.autoCheckAppUpdates })}><span className="m3-switch-thumb" /></button>
+            </div>
+
             <div className="about-secondary-actions">
               {state.rollbackInfo?.available && (
                 <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
@@ -468,7 +476,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                 {updateInfo?.updateAvailable && (
                   <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}>
                     <CheckCircle2 size={14} />
-                    Пропустить
+                    Пропустить обновление
                   </button>
                 )}
                 <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}>
@@ -543,7 +551,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
               <div className="m3-switch-desc">Цвет основных кнопок и выделений</div>
             </div>
             <div className="accent-options" role="radiogroup" aria-label="Цвет акцента">
-              {([['blue', 'Синий', '#79a9f5'], ['violet', 'Фиолетовый', '#a98ae8'], ['green', 'Зелёный', '#55b984'], ['orange', 'Оранжевый', '#e78a35'], ['red', 'Красный', '#df5b55'], ['yellow', 'Жёлтый', '#d2ad25']] as const).map(([accent, label, color]) => (
+              {([['blue', 'Синий', '#79a9f5'], ['violet', 'Фиолетовый', '#a98ae8'], ['green', 'Зелёный', '#55b984'], ['orange', 'Оранжевый', '#e78a35'], ['red', 'Красный', '#df5b55'], ['yellow', 'Жёлтый', '#d2ad25'], ['pink', 'Розовый', '#df78ad'], ['cyan', 'Бирюзовый', '#35b8b2']] as const).map(([accent, label, color]) => (
                 <button
                   key={accent}
                   type="button"
@@ -633,7 +641,6 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
             <p>Для систем, где прежний движок и старые стратегии работают лучше.</p>
           </button>
         </div>
-        <div className="engine-hint">При переключении программа показывает только подходящие стратегии. Если обход уже включён, он безопасно перезапустится.</div>
       </div>
 
       {/* 4. Program Startup & Behavior Settings */}

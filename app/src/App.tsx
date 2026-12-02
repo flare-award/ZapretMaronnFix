@@ -71,6 +71,14 @@ export const App: React.FC = () => {
     setToast({ msg, isError });
   }, []);
 
+  const notifyWhenInactive = useCallback((title: string, body: string) => {
+    if (document.visibilityState === 'visible' && document.hasFocus()) return;
+    if (!('Notification' in window)) return;
+    const show = () => new Notification(title, { body, icon: '/favicon.ico' });
+    if (Notification.permission === 'granted') show();
+    else if (Notification.permission === 'default') void Notification.requestPermission().then((permission) => { if (permission === 'granted') show(); });
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3800);
@@ -99,6 +107,7 @@ export const App: React.FC = () => {
       try {
         const res = await api.checkUpdates();
         setUpdateInfo(res);
+        if (silent && res.updateAvailable) notifyWhenInactive('Обновление Zapret', `Доступна новая версия Zapret v${res.latestVersion}`);
         if (!silent) {
           notify(
             res.updateAvailable
@@ -112,7 +121,7 @@ export const App: React.FC = () => {
         setCheckingUpdate(false);
       }
     },
-    [notify]
+    [notify, notifyWhenInactive]
   );
 
   const handleCheckAppUpdate = useCallback(
@@ -121,6 +130,7 @@ export const App: React.FC = () => {
       try {
         const res = await api.checkAppUpdate();
         setAppUpdateInfo(res);
+        if (silent && res.updateAvailable) notifyWhenInactive('Обновление Zapret Control', `Доступно обновление программы #${res.latestShortSha}`);
         if (!silent) {
           notify(
             res.updateAvailable
@@ -134,7 +144,7 @@ export const App: React.FC = () => {
         setCheckingAppUpdate(false);
       }
     },
-    [notify]
+    [notify, notifyWhenInactive]
   );
 
   // Initial load + optional background update check + clean post-update query param
@@ -144,10 +154,8 @@ export const App: React.FC = () => {
       notify('Обновление программы успешно установлено');
     }
     refreshState().then((initial) => {
-      if (initial?.settings.autoCheckUpdates) {
-        handleCheckUpdate(true);
-        handleCheckAppUpdate(true);
-      }
+      if (initial?.settings.autoCheckUpdates) handleCheckUpdate(true);
+      if (initial?.settings.autoCheckAppUpdates) handleCheckAppUpdate(true);
     });
   }, [refreshState, handleCheckUpdate, handleCheckAppUpdate, notify]);
 
@@ -684,6 +692,7 @@ export const App: React.FC = () => {
               onCreateProfile={handleCreateProfile}
               onUpdateProfile={handleUpdateProfile}
               onDeleteProfile={handleDeleteProfile}
+              onNotify={notify}
             />
           )}
 
@@ -694,7 +703,7 @@ export const App: React.FC = () => {
               selectedHistoryFile={selectedHistoryFile}
               onSelectHistoryFile={setSelectedHistoryFile}
               busy={busy}
-              onStartTests={(cats, mode) => handleStartTests(undefined, cats, mode)}
+              onStartTests={(cats, mode, strategyFiles) => handleStartTests(strategyFiles, cats, mode)}
               onStopTests={handleStopTests}
               onApplyStrategy={handleSelectStrategy}
             />

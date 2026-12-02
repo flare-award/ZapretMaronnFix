@@ -44,6 +44,9 @@ namespace ZapretControlHost
         public static extern bool IsIconic(IntPtr hWnd);
 
         [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [DllImport("user32.dll")]
@@ -293,6 +296,7 @@ namespace ZapretControlHost
         private int pollingStateFlag;
         private string currentTooltipText = string.Empty;
         private TraySnapshot latestTraySnapshot;
+        private bool observedActiveTest;
         private readonly bool efficientBackgroundMode;
 
         public TrayHostContext(bool startMinimized, int preferredPort, bool waitForPreferredPort)
@@ -425,6 +429,26 @@ namespace ZapretControlHost
         private void ApplyTraySnapshotToNotifyIcon(TraySnapshot snap)
         {
             if (isShuttingDown || trayIcon == null) return;
+            bool testJustFinished = observedActiveTest && !snap.Testing;
+            if (snap.Testing) observedActiveTest = true;
+            if (testJustFinished)
+            {
+                observedActiveTest = false;
+                IntPtr appWindow = Program.FindZapretControlWindow();
+                bool appIsForeground = appWindow != IntPtr.Zero && NativeWin32.GetForegroundWindow() == appWindow;
+                if (!appIsForeground)
+                {
+                    try
+                    {
+                        trayIcon.BalloonTipTitle = "Zapret Control";
+                        trayIcon.BalloonTipText = "Тестирование стратегий завершено";
+                        trayIcon.BalloonTipIcon = ToolTipIcon.Info;
+                        trayIcon.ShowBalloonTip(5000);
+                    }
+                    catch { }
+                }
+            }
+
             latestTraySnapshot = snap;
             // Keep the original multi-resolution ICO in the notification area.
             // Rebuilding it through Bitmap.GetHicon corrupts alpha on some Windows
@@ -1466,8 +1490,8 @@ namespace ZapretControlHost
         public void ShowAtCursor(Point cursor)
         {
             Rectangle work = Screen.FromPoint(cursor).WorkingArea;
-            int x = cursor.X - Width + 14;
-            int y = cursor.Y - Height - 8;
+            int x = cursor.X - Width - 4;
+            int y = cursor.Y - Height - 4;
 
             if (x < work.Left + 8) x = work.Left + 8;
             if (x + Width > work.Right - 8) x = work.Right - Width - 8;
@@ -1537,7 +1561,6 @@ namespace ZapretControlHost
             if (found != hoveredIndex)
             {
                 hoveredIndex = found;
-                Cursor = found >= 0 ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
         }

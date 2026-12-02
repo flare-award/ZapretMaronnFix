@@ -15,12 +15,13 @@ export interface AppSettings {
   autoRestartOnFilterChange: boolean;
   autoRestartOnCrash: boolean;
   autoCheckUpdates: boolean;
+  autoCheckAppUpdates: boolean;
   showWinwsConsole: boolean;
   showBestStrategyCards: boolean;
   connectLayout: ConnectLayoutMode;
   theme: 'dark' | 'light' | 'system';
   density: 'compact' | 'standard' | 'comfortable';
-  accent: 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'yellow';
+  accent: 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'yellow' | 'pink' | 'cyan';
   packetEngine: 'winws' | 'winws2';
   engineUpgradePromptSeen: boolean;
   skippedZapretVersion: string | null;

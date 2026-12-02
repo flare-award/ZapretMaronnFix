@@ -16,8 +16,7 @@ import {
   History,
   GitCompare,
   X,
-  BookmarkPlus,
-  Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import { api } from '../api';
 import type { FullAppState, TestRunReport } from '../types';
@@ -42,7 +41,7 @@ interface TestsViewProps {
   selectedHistoryFile: string;
   onSelectHistoryFile: (fileName: string) => void;
   busy: boolean;
-  onStartTests: (categories: string[], mode: 'standard' | 'express') => void;
+  onStartTests: (categories: string[], mode: 'standard' | 'express', strategies?: string[]) => void;
   onStopTests: () => void;
   onApplyStrategy: (fileName: string, runNow: boolean) => void;
 }
@@ -84,19 +83,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
     availableCategories.length > 0 ? availableCategories.map((c) => c.id) : DEFAULT_CAT_IDS
   );
   const knownCatsRef = useRef<Set<string>>(new Set(availableCategories.map((c) => c.id)));
-  const [targetSets, setTargetSets] = useState<Array<{ name: string; categories: string[] }>>(() => {
-    try { return JSON.parse(localStorage.getItem('zapret-target-sets') || '[]'); } catch { return []; }
-  });
-  const [newSetName, setNewSetName] = useState('');
-  const saveTargetSet = () => {
-    const name = newSetName.trim();
-    if (!name) return;
-    const next = [...targetSets.filter((item) => item.name !== name), { name: name.slice(0, 28), categories: selectedCategories }];
-    setTargetSets(next); setNewSetName(''); localStorage.setItem('zapret-target-sets', JSON.stringify(next));
-  };
-  const deleteTargetSet = (name: string) => {
-    const next = targetSets.filter((item) => item.name !== name); setTargetSets(next); localStorage.setItem('zapret-target-sets', JSON.stringify(next));
-  };
+
 
   // Custom seamless history dropdown state
   const [historyMenuOpen, setHistoryMenuOpen] = useState<boolean>(false);
@@ -339,6 +326,12 @@ export const TestsView: React.FC<TestsViewProps> = ({
   }, [loadedReportA, loadedReportB, compareOnlyDiff]);
 
   const canCompare = Boolean(activeReport && activeReport.strategies.length >= 2) || testHistory.length >= 2;
+  const failedStrategies = useMemo(() =>
+    (activeReport?.strategies || [])
+      .filter((item) => item.passedChecks < item.totalChecks)
+      .map((item) => item.fileName),
+    [activeReport]
+  );
 
   return (
     <div className="content-container">
@@ -431,6 +424,21 @@ export const TestsView: React.FC<TestsViewProps> = ({
                   Экспресс-подбор
                 </button>
 
+                {failedStrategies.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-surface"
+                    title="Повторно проверить только стратегии, в которых были ошибки"
+                    onClick={() => {
+                      onSelectHistoryFile('latest');
+                      onStartTests(selectedCategories, 'standard', failedStrategies);
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    Повторить неудачные ({failedStrategies.length})
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -469,18 +477,6 @@ export const TestsView: React.FC<TestsViewProps> = ({
           })}
         </div>
 
-        {!testJob.running && (
-          <div style={{ marginTop: 9, display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-            {targetSets.map((set) => (
-              <span key={set.name} className="target-set-pill">
-                <button type="button" onClick={() => setSelectedCategories(set.categories.filter((id) => availableCategories.some((cat) => cat.id === id)))}>{set.name}</button>
-                <button type="button" title="Удалить набор" onClick={() => deleteTargetSet(set.name)}><Trash2 size={11} /></button>
-              </span>
-            ))}
-            <input className="m3-input" style={{ width: 145, height: 29, fontSize: 12 }} placeholder="Название набора" value={newSetName} onChange={(event) => setNewSetName(event.target.value)} maxLength={28} />
-            <button type="button" className="m3-chip" disabled={!newSetName.trim() || selectedCategories.length === 0} onClick={saveTargetSet}><BookmarkPlus size={12} />Сохранить набор</button>
-          </div>
-        )}
 
         {testJob.running && (
           <div style={{ marginTop: '14px' }}>

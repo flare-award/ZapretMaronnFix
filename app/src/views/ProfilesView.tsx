@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { DragEvent, useRef, useState } from 'react';
 import {
   Plus,
   Check,
@@ -10,6 +10,8 @@ import {
   Gamepad2,
   Network,
   Layers,
+  Download,
+  Upload,
 } from 'lucide-react';
 import type { CreateProfilePayload } from '../api';
 import type {
@@ -27,6 +29,7 @@ interface ProfilesViewProps {
   onCreateProfile: (payload: CreateProfilePayload) => Promise<boolean>;
   onUpdateProfile: (id: string, patch: Partial<UserProfile>) => Promise<boolean>;
   onDeleteProfile: (id: string) => void;
+  onNotify: (message: string, isError?: boolean) => void;
 }
 
 const GAME_MODE_LABELS: Record<GameFilterMode, string> = {
@@ -63,6 +66,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   onCreateProfile,
   onUpdateProfile,
   onDeleteProfile,
+  onNotify,
 }) => {
   const { profiles, activeProfileId } = state;
 
@@ -70,6 +74,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState<string>('');
   const [description, setDescription] = useState<string>('');
+  const [exportSelection, setExportSelection] = useState(false);
+  const [draggingFile, setDraggingFile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -128,8 +135,39 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     }
   };
 
+  const exportProfile = (prof: UserProfile) => {
+    const payload = JSON.stringify({ format: 'zapret-control-profile', version: 1, profile: { ...prof, active: false } }, null, 2);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    link.download = `${prof.name.replace(/[\/:*?"<>|]+/g, '_') || 'profile'}.zapret-profile.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setExportSelection(false);
+    onNotify(`Профиль «${prof.name}» экспортирован`);
+  };
+
+  const importProfile = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed?.format !== 'zapret-control-profile' || parsed?.version !== 1 || !parsed?.profile?.name || !parsed.profile?.strategy) throw new Error('Файл не является профилем Zapret Control');
+      const prof = parsed.profile as UserProfile;
+      const ok = await onCreateProfile({ name: prof.name, description: prof.description || '', strategy: prof.strategy, gameFilterMode: prof.gameFilterMode, gameFilterTcp: prof.gameFilterTcp, gameFilterUdp: prof.gameFilterUdp, ipsetMode: prof.ipsetMode, discordFakeBin: prof.discordFakeBin, gameFakeBin: prof.gameFakeBin, activateNow: false });
+      if (!ok) throw new Error('Не удалось сохранить импортированный профиль');
+      onNotify(`Профиль «${prof.name}» импортирован`);
+    } catch (error) { onNotify(error instanceof Error ? error.message : 'Не удалось импортировать профиль', true); }
+    finally { if (fileInputRef.current) fileInputRef.current.value = ''; }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => { event.preventDefault(); setDraggingFile(false); const file = event.dataTransfer.files[0]; if (file) void importProfile(file); };
+
   return (
-    <div className="content-container">
+    <div className={`content-container profiles-page ${draggingFile ? 'profiles-page--drop' : ''}`} onDragEnter={(event) => { event.preventDefault(); setDraggingFile(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFile(false); }} onDrop={handleDrop}>
+      <input ref={fileInputRef} type="file" accept=".json,application/json" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void importProfile(file); }} />
+      <div className="profiles-toolbar">
+        <button type="button" className="btn btn-surface btn-compact" onClick={() => fileInputRef.current?.click()}><Upload size={15} />Импорт</button>
+        <button type="button" className="btn btn-surface btn-compact" disabled={profiles.length === 0} onClick={() => setExportSelection((value) => !value)}><Download size={15} />Экспорт</button>
+      </div>
+      {exportSelection && <div className="profile-export-picker"><span>Выберите профиль:</span>{profiles.map((prof) => <button key={prof.id} type="button" className="m3-chip" onClick={() => exportProfile(prof)}>{prof.name}</button>)}</div>}
       <div className="profiles-grid">
         {profiles.map((prof) => {
           const isActive = prof.id === activeProfileId;
@@ -255,6 +293,8 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           <span style={{ fontSize: '14px', fontWeight: 600 }}>Добавить профиль</span>
         </button>
       </div>
+
+      {draggingFile && <div className="profiles-drop-overlay"><Upload size={28} />Отпустите файл профиля для импорта</div>}
 
       {/* Create / Edit Profile Info Modal */}
       {modalMode && (

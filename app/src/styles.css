@@ -104,12 +104,16 @@
 :root[data-accent='orange'] { --m3-primary: #ffbd80; --m3-on-primary: #4c2500; --m3-primary-container: #513218; }
 :root[data-accent='red'] { --m3-primary: #ffb4ab; --m3-on-primary: #690005; --m3-primary-container: #5c1c1c; }
 :root[data-accent='yellow'] { --m3-primary: #e8c349; --m3-on-primary: #3d3000; --m3-primary-container: #453a12; }
+:root[data-accent='pink'] { --m3-primary: #f2a7ce; --m3-on-primary: #56113a; --m3-primary-container: #54213f; }
+:root[data-accent='cyan'] { --m3-primary: #74d7d1; --m3-on-primary: #003735; --m3-primary-container: #123f3d; }
 :root[data-theme='light'][data-accent='blue'] { --m3-primary: #315f9d; --m3-on-primary: #ffffff; }
 :root[data-theme='light'][data-accent='violet'] { --m3-primary: #6842ad; --m3-on-primary: #ffffff; --m3-primary-container: #ebddff; }
 :root[data-theme='light'][data-accent='green'] { --m3-primary: #146c45; --m3-on-primary: #ffffff; --m3-primary-container: #c8f1db; }
 :root[data-theme='light'][data-accent='orange'] { --m3-primary: #9a4f00; --m3-on-primary: #ffffff; --m3-primary-container: #ffdcc1; }
 :root[data-theme='light'][data-accent='red'] { --m3-primary: #b3261e; --m3-on-primary: #ffffff; --m3-primary-container: #ffdad6; }
 :root[data-theme='light'][data-accent='yellow'] { --m3-primary: #745b00; --m3-on-primary: #ffffff; --m3-primary-container: #ffe16b; }
+:root[data-theme='light'][data-accent='pink'] { --m3-primary: #9b3e70; --m3-on-primary: #ffffff; --m3-primary-container: #ffd8e9; }
+:root[data-theme='light'][data-accent='cyan'] { --m3-primary: #006a66; --m3-on-primary: #ffffff; --m3-primary-container: #9cf1eb; }
 
 .accent-options { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .accent-swatch {
@@ -193,7 +197,6 @@ pre,
 .event-log-item time { color: var(--m3-text-muted); white-space: nowrap; }
 .event-log-item span { color: var(--m3-text-secondary); overflow-wrap: anywhere; }
 .event-log-empty { padding: 16px 10px; color: var(--m3-text-muted); font-size: 12px; text-align: center; }
-.target-set-pill{display:inline-flex;align-items:center;border:1px solid var(--m3-outline);border-radius:999px;background:var(--m3-surface-low);overflow:hidden}.target-set-pill button{height:27px;border:0;background:transparent;color:var(--m3-text-secondary);padding:0 9px;cursor:pointer}.target-set-pill button+button{padding:0 7px;border-left:1px solid var(--m3-outline)}.target-set-pill button:hover{background:var(--m3-surface-high);color:var(--m3-text)}
 
 /* Main Desktop Shell */
 .app-shell {
@@ -405,7 +408,8 @@ pre,
 .scroll-content {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
   padding: 20px 24px 28px;
 }
 
@@ -2693,3 +2697,14 @@ pre,
     grid-template-columns: 1fr;
   }
 }
+
+.profiles-page { position: relative; min-height: 100%; }
+.profiles-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 7px; margin-bottom: 10px; }
+.profile-export-picker { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: var(--m3-surface-container); border: 1px solid var(--m3-outline-variant); font-size: 12px; }
+.profiles-drop-overlay { position: absolute; inset: 8px; z-index: 25; display: flex; align-items: center; justify-content: center; gap: 10px; border: 2px dashed var(--m3-primary); border-radius: 20px; color: var(--m3-primary); background: color-mix(in srgb, var(--m3-surface) 88%, transparent); pointer-events: none; font-weight: 650; }
+
+.list-file-name { font-family: Inter, "Segoe UI", sans-serif; font-size: 12.5px; font-weight: 650; letter-spacing: .01em; }
+.event-log-card { min-height: 66px; }
+.event-log-header > div:first-child { min-height: 36px; }
+.m3-card-compact select.m3-input { position: relative; z-index: 1; color-scheme: dark; }
+:root[data-theme='light'] .m3-card-compact select.m3-input { color-scheme: light; }
