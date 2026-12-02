@@ -8,11 +8,16 @@
     <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#222730" />
     <SolidColorBrush x:Key="InputBrush" Color="#15191F" />
     <SolidColorBrush x:Key="EditorBrush" Color="#101318" />
-    <SolidColorBrush x:Key="OutlineBrush" Color="#303640" />
+    <SolidColorBrush x:Key="OutlineBrush" Color="#292E38" />
+    <SolidColorBrush x:Key="OutlineStrongBrush" Color="#3A414E" />
     <SolidColorBrush x:Key="TextBrush" Color="#F4F6F8" />
     <SolidColorBrush x:Key="MutedBrush" Color="#A8B0BC" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#72A7FF" />
-    <SolidColorBrush x:Key="AccentTextBrush" Color="#0B1018" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#A8C7FA" />
+    <SolidColorBrush x:Key="AccentContainerBrush" Color="#1D3458" />
+    <SolidColorBrush x:Key="AccentContainerTextBrush" Color="#D5E3FF" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#07295F" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#7FD19B" />
+    <SolidColorBrush x:Key="SuccessContainerBrush" Color="#173525" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FF7B86" />
     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#292317" />
     <SolidColorBrush x:Key="WarningTextBrush" Color="#E7CC8C" />
@@ -53,6 +58,23 @@
       </Setter>
     </Style>
 
+    <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Width" Value="46" /><Setter Property="Height" Value="41" /><Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="14" /><Setter Property="Margin" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style x:Key="CaptionCloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#C42B1C" /></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="ChipButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="MinHeight" Value="25" /><Setter Property="Height" Value="25" /><Setter Property="Padding" Value="10,2" /><Setter Property="Margin" Value="0" />
+      <Setter Property="FontSize" Value="11.5" /><Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+    </Style>
+    <Style x:Key="PowerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Width" Value="106" /><Setter Property="Height" Value="106" /><Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="31" /><Setter Property="Margin" Value="0" /><Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineStrongBrush}" /><Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="PowerBorder" CornerRadius="34" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"><ContentPresenter /></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="PowerBorder" Property="Background" Value="{DynamicResource AccentContainerBrush}" /></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="PowerBorder" Property="Opacity" Value="0.75" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="Background" Value="Transparent" />

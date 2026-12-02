@@ -91,7 +91,7 @@ try
     Assert(targets.Count == 2 && !targets[0].PingOnly && targets[1].PingOnly && targets[1].Host == "1.1.1.1", "Native target parser failed.");
     var integrity = new UpdateIntegrityService(root, events).Scan();
     Assert(integrity.Any(item => item.RelativePath == "zapret/general.bat" && item.Exists) && integrity.Any(item => item.Essential && !item.Exists), "Native selective integrity scan failed.");
-    Assert(ThemeService.AccentColor("red") == "#FF7B86" && ThemeService.AccentColor("yellow") == "#E5C95B", "Native accent palette is incomplete.");
+    Assert(ThemeService.AccentColor("red") == "#FFB4AB" && ThemeService.AccentColor("yellow") == "#E8C349", "Native accent palette is incomplete.");
 
     Console.WriteLine("Native compatibility tests passed: settings, snapshot, engines, custom strategies, lists, filters, profiles, events, targets, integrity and themes.");
 }

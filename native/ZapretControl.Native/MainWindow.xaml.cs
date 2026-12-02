@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private ReleaseInfo? _appRelease;
     private ReleaseInfo? _zapretRelease;
     private string? _editingCustomStrategy;
+    private IReadOnlyList<StrategyItem> _connectionStrategies = [];
 
     public MainWindow(string root, SettingsStore settings, ZapretRunner runner, string[] arguments)
     {
@@ -136,10 +137,24 @@ public partial class MainWindow : Window
 
     private void ReloadStrategies()
     {
-        var strategies = StrategyCatalog.Read(_settings.Current.ZapretDir, _settings.Current.PacketEngine);
-        StrategyPicker.ItemsSource = strategies;
-        StrategyPicker.SelectedItem = strategies.FirstOrDefault(item =>
-            item.FileName.Equals(_settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase)) ?? strategies.FirstOrDefault();
+        _connectionStrategies = StrategyCatalog.Read(_settings.Current.ZapretDir, _settings.Current.PacketEngine);
+        var selected = _connectionStrategies.FirstOrDefault(item =>
+            item.FileName.Equals(_settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase)) ?? _connectionStrategies.FirstOrDefault();
+        StrategyPicker.ItemsSource = _connectionStrategies;
+        StrategyPicker.SelectedItem = selected;
+        ApplyStrategyFilter(selected?.FileName);
+    }
+
+    private void ApplyStrategyFilter(string? selectedFile = null)
+    {
+        var query = StrategySearchText?.Text?.Trim() ?? "";
+        var filtered = (string.IsNullOrWhiteSpace(query) ? _connectionStrategies : _connectionStrategies
+            .Where(item => item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || item.FileName.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+        ConnectionStrategyList.ItemsSource = filtered;
+        ConnectionStrategyList.SelectedItem = filtered.FirstOrDefault(item =>
+            item.FileName.Equals(selectedFile ?? _settings.Current.SelectedStrategy, StringComparison.OrdinalIgnoreCase));
+        StrategyCountText.Text = $"Показано {filtered.Count} из {_connectionStrategies.Count}";
     }
 
     private void ReloadStrategyEditor(string? select = null)
@@ -209,7 +224,7 @@ public partial class MainWindow : Window
 
     private async Task StartSelectedAsync()
     {
-        if (_busy || StrategyPicker.SelectedItem is not StrategyItem strategy) return;
+        if (_busy || ConnectionStrategyList.SelectedItem is not StrategyItem strategy) return;
         await RunBusyAsync(async () =>
         {
             _settings.Save(value => value.SelectedStrategy = strategy.FileName);
@@ -251,20 +266,52 @@ public partial class MainWindow : Window
     {
         var running = _runner.IsRunning;
         var testing = _testCancellation is not null;
-        StatusTitle.Text = testing ? "Тестирование…" : _busy ? "Выполняется…" : running ? "Подключено" : "Отключено";
-        StatusDescription.Text = running
-            ? $"Активен движок {_settings.Current.PacketEngine}"
-            : "Выберите стратегию и включите подключение";
-        StatusDot.Background = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(running ? "#64D98B" : "#747A86"));
-        StartButton.IsEnabled = !_busy && !testing && !running && StrategyPicker.SelectedItem is not null;
-        StopButton.IsEnabled = !_busy && !testing && running;
-        StrategyPicker.IsEnabled = !_busy && !testing && !running;
+        StatusTitle.Text = testing ? "Идёт проверка…" : _busy ? "Выполняется…" : running ? "Обход активен" : "Обход остановлен";
+        StatusDescription.Text = (ConnectionStrategyList.SelectedItem as StrategyItem)?.DisplayName ?? "Стратегии не найдены";
+        StatusDot.Background = (System.Windows.Media.Brush)FindResource(running ? "SuccessBrush" : "MutedBrush");
+        PowerButton.IsEnabled = !_busy && !testing && (running || ConnectionStrategyList.SelectedItem is not null);
+        PowerButtonRing.Background = (System.Windows.Media.Brush)FindResource(running ? "SuccessContainerBrush" : "SurfaceRaisedBrush");
+        PowerButtonRing.CornerRadius = running ? new CornerRadius(62) : new CornerRadius(38);
+        ConnectionStrategyList.IsEnabled = !_busy && !testing;
+        StrategyPicker.IsEnabled = !_busy && !testing;
+        RefreshConnectionSummary();
         EnginePicker.IsEnabled = !_busy && !testing && !running;
         _trayState.Text = running ? "Состояние: подключено" : "Состояние: отключено";
         _trayToggle.Text = testing ? "Идёт тестирование" : running ? "Остановить" : "Включить";
         _trayToggle.Enabled = !testing;
         _tray.Text = testing ? "Zapret Control — тестирование" : running ? "Zapret Control — подключено" : "Zapret Control — отключено";
+    }
+
+    private async void PowerClicked(object sender, RoutedEventArgs e)
+    {
+        if (_runner.IsRunning) await StopAsync();
+        else await StartSelectedAsync();
+    }
+
+    private void StrategySearchChanged(object sender, TextChangedEventArgs e) => ApplyStrategyFilter();
+
+    private void ConnectionStrategyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ConnectionStrategyList.SelectedItem is not StrategyItem strategy) return;
+        StrategyPicker.SelectedItem = _connectionStrategies.FirstOrDefault(item => item.FileName.Equals(strategy.FileName, StringComparison.OrdinalIgnoreCase));
+        if (!_initializing) _settings.Save(value => value.SelectedStrategy = strategy.FileName);
+        StatusDescription.Text = strategy.DisplayName;
+    }
+
+    private async void ConnectionStrategyDoubleClicked(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_runner.IsRunning) await StartSelectedAsync();
+    }
+
+    private void OpenFiltersClicked(object sender, RoutedEventArgs e) => ShowFilters(sender, e);
+    private void OpenProfilesClicked(object sender, RoutedEventArgs e) => ShowProfiles(sender, e);
+
+    private void RefreshConnectionSummary()
+    {
+        var game = _filters.ReadGameFilter();
+        ConnectionGameFilterText.Text = game.Mode switch { "all" => "TCP + UDP", "tcp" => "TCP", "udp" => "UDP", _ => "Выкл" };
+        ConnectionIpsetText.Text = _filters.ReadIpset().Mode switch { "loaded" => "Loaded", "any" => "Any", _ => "None" };
+        ConnectionProfileText.Text = _profiles.Profiles.FirstOrDefault(item => item.Id == _settings.Current.ActiveProfileId)?.Name ?? "Основной";
     }
 
     private void StrategyChanged(object sender, SelectionChangedEventArgs e)
@@ -917,6 +964,17 @@ public partial class MainWindow : Window
         AboutNavigation.Tag = "active";
         ScanIntegrity();
     }
+
+    private void TitleBarMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) ToggleMaximize();
+        else if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed) DragMove();
+    }
+
+    private void MinimizeWindowClicked(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void MaximizeWindowClicked(object sender, RoutedEventArgs e) => ToggleMaximize();
+    private void CloseWindowClicked(object sender, RoutedEventArgs e) => Close();
+    private void ToggleMaximize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void ShowAndActivate()
     {
