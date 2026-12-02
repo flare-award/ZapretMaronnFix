@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 using ZapretControl.Native.Models;
@@ -96,7 +97,14 @@ public partial class MainWindow : Window
         _runner.StateChanged += (_, _) => Dispatcher.Invoke(RefreshState);
         _stateTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => RefreshState(), Dispatcher);
         _stateTimer.Start();
+        SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
 
+    }
+
+    private void SystemAppearanceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (_settings.Current.Theme == "system")
+            Dispatcher.Invoke(() => ThemeService.Apply(_settings.Current, this));
     }
 
     public async Task ApplyStartupBehaviorAsync()
@@ -324,10 +332,11 @@ public partial class MainWindow : Window
 
     private void ApplyDensity()
     {
-        var scale = _settings.Current.Density switch { "compact" => 0.92, "comfortable" => 1.08, _ => 1.0 };
-        RootLayout.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
-        MinWidth = _settings.Current.Density == "comfortable" ? 840 : _settings.Current.Density == "compact" ? 720 : 760;
-        MinHeight = _settings.Current.Density == "comfortable" ? 620 : _settings.Current.Density == "compact" ? 520 : 560;
+        // Never scale the root visual: LayoutTransform made the viewport clip and
+        // caused adjacent controls to overlap at non-default Windows DPI values.
+        RootLayout.LayoutTransform = System.Windows.Media.Transform.Identity;
+        MinWidth = 900;
+        MinHeight = 620;
     }
 
     private void AccentClicked(object sender, RoutedEventArgs e)
@@ -827,8 +836,9 @@ public partial class MainWindow : Window
 
     private void HidePages()
     {
+        foreach (var navigation in new[] { ConnectionNavigation, TestsNavigation, FiltersNavigation, ProfilesNavigation, ListsNavigation, HostsNavigation, ToolsNavigation, SettingsNavigation, AboutNavigation })
+            navigation.Tag = null;
         ConnectionPage.Visibility = Visibility.Collapsed;
-        StrategiesPage.Visibility = Visibility.Collapsed;
         ProfilesPage.Visibility = Visibility.Collapsed;
         FiltersPage.Visibility = Visibility.Collapsed;
         ListsPage.Visibility = Visibility.Collapsed;
@@ -843,19 +853,14 @@ public partial class MainWindow : Window
     {
         HidePages();
         ConnectionPage.Visibility = Visibility.Visible;
-    }
-
-    private void ShowStrategies(object sender, RoutedEventArgs e)
-    {
-        HidePages();
-        StrategiesPage.Visibility = Visibility.Visible;
-        ReloadStrategyEditor(_editingCustomStrategy);
+        ConnectionNavigation.Tag = "active";
     }
 
     private void ShowProfiles(object sender, RoutedEventArgs e)
     {
         HidePages();
         ProfilesPage.Visibility = Visibility.Visible;
+        ProfilesNavigation.Tag = "active";
         ReloadProfiles((ProfilePicker.SelectedItem as UserProfile)?.Id);
     }
 
@@ -863,6 +868,7 @@ public partial class MainWindow : Window
     {
         HidePages();
         FiltersPage.Visibility = Visibility.Visible;
+        FiltersNavigation.Tag = "active";
         LoadFilters();
     }
 
@@ -870,6 +876,7 @@ public partial class MainWindow : Window
     {
         HidePages();
         ListsPage.Visibility = Visibility.Visible;
+        ListsNavigation.Tag = "active";
         if (_activeList is null && ListPicker.SelectedItem is ListDefinition selected) LoadList(selected);
     }
 
@@ -877,6 +884,7 @@ public partial class MainWindow : Window
     {
         HidePages();
         HostsPage.Visibility = Visibility.Visible;
+        HostsNavigation.Tag = "active";
         if (!_hostsDirty && string.IsNullOrEmpty(HostsTextEditor.Text)) LoadHosts();
     }
 
@@ -884,6 +892,7 @@ public partial class MainWindow : Window
     {
         HidePages();
         TestsPage.Visibility = Visibility.Visible;
+        TestsNavigation.Tag = "active";
         ReloadTestHistory();
     }
 
@@ -891,18 +900,21 @@ public partial class MainWindow : Window
     {
         HidePages();
         ToolsPage.Visibility = Visibility.Visible;
+        ToolsNavigation.Tag = "active";
     }
 
     private void ShowSettings(object sender, RoutedEventArgs e)
     {
         HidePages();
         SettingsPage.Visibility = Visibility.Visible;
+        SettingsNavigation.Tag = "active";
     }
 
     private void ShowAbout(object sender, RoutedEventArgs e)
     {
         HidePages();
         AboutPage.Visibility = Visibility.Visible;
+        AboutNavigation.Tag = "active";
         ScanIntegrity();
     }
 
@@ -952,6 +964,7 @@ public partial class MainWindow : Window
             else _ = ExitFromTrayAsync();
             return;
         }
+        SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged;
         _tray.Visible = false;
         _tray.Dispose();
         base.OnClosing(e);

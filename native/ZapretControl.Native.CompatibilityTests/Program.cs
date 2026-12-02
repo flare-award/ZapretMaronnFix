@@ -48,6 +48,9 @@ try
     var customName = customStrategies.Save("Моя проверка", "--wf-tcp=443\n--filter-tcp=443 --dpi-desync=fake", "winws2", null);
     Assert(StrategyCatalog.Read(Path.Combine(root, "zapret"), "winws2").Any(item => item.FileName == customName), "Custom strategy is missing from the catalog.");
     Assert(customStrategies.Read(customName, "winws2").Arguments.Contains("--dpi-desync=fake"), "Custom strategy editor roundtrip failed.");
+    var parsedCommand = new StrategyCommandParser(Path.Combine(root, "zapret")).Parse(Path.Combine(root, "zapret", customName));
+    Assert(parsedCommand.ExecutablePath.EndsWith("winws2.exe", StringComparison.OrdinalIgnoreCase)
+        && parsedCommand.Arguments.Contains("--filter-tcp=443"), "Native direct strategy parser failed.");
     customStrategies.Delete(customName);
 
     var lists = new ListEditorService(Path.Combine(root, "zapret"));

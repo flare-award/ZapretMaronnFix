@@ -13,21 +13,30 @@ public sealed class ZapretRunner
         if (!File.Exists(batchPath)) throw new FileNotFoundException("Файл стратегии не найден.", batchPath);
         await StopEnginesAsync(false, cancellationToken);
 
+        var strategyDirectory = Path.GetDirectoryName(batchPath)!;
+        var zapretDirectory = Path.GetFileName(strategyDirectory).Equals("legacy", StringComparison.OrdinalIgnoreCase)
+            ? Directory.GetParent(strategyDirectory)!.FullName : strategyDirectory;
+        var command = new StrategyCommandParser(zapretDirectory).Parse(batchPath);
         var start = new ProcessStartInfo
         {
-            FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
-            Arguments = $"/d /s /c call \"{batchPath}\"",
-            WorkingDirectory = Path.GetDirectoryName(batchPath)!,
+            FileName = command.ExecutablePath,
+            WorkingDirectory = command.WorkingDirectory,
             UseShellExecute = false,
             CreateNoWindow = !showConsole,
             WindowStyle = showConsole ? ProcessWindowStyle.Normal : ProcessWindowStyle.Hidden,
         };
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить стратегию.");
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0) throw new InvalidOperationException($"Стратегия завершилась с кодом {process.ExitCode}.");
+        foreach (var argument in command.Arguments) start.ArgumentList.Add(argument);
+        var process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить стратегию.");
+        process.EnableRaisingEvents = true;
+        process.Exited += (_, _) => StateChanged?.Invoke(this, EventArgs.Empty);
 
         await Task.Delay(350, cancellationToken);
-        if (!IsRunning) throw new InvalidOperationException("Движок winws не запустился. Проверьте стратегию и файлы Zapret.");
+        if (process.HasExited)
+        {
+            var exitCode = process.ExitCode;
+            process.Dispose();
+            throw new InvalidOperationException($"Движок winws завершился с кодом {exitCode}. Проверьте стратегию и файлы Zapret.");
+        }
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
