@@ -2814,6 +2814,9 @@ pre,
 .release-notes-compact ul { margin: 7px 0 0; padding-left: 18px; line-height: 1.5; }
 .release-notes-compact li + li { margin-top: 4px; }
 .about-actions.below-changelog { justify-content: flex-start; padding-top: 1px; }
+.rollback-confirm-modal { width: min(440px, 100%); align-items: center; text-align: center; padding: 26px 24px; }
+.rollback-confirm-icon { width: 46px; height: 46px; border-radius: 14px; }
+.rollback-confirm-actions { width: 100%; display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }
 
 /* Multi-profile export selection */
 .profile-export-count { margin-right: auto; color: var(--m3-text-secondary); font-size: 12.5px; }

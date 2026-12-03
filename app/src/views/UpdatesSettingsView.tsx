@@ -60,12 +60,13 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   onNotify,
   settingsQuery = '',
 }) => {
-  const { settings, zapretInfo, appUpdateState } = state;
+  const { settings, zapretInfo } = state;
   const [customDir, setCustomDir] = useState<string>(settings.zapretDir);
   const [backupBusy, setBackupBusy] = useState<boolean>(false);
   const [downloadingZapretZip, setDownloadingZapretZip] = useState<boolean>(false);
   const [installingAppUpdate, setInstallingAppUpdate] = useState<boolean>(false);
   const [installPhaseText, setInstallPhaseText] = useState<string>('');
+  const [rollbackConfirmOpen, setRollbackConfirmOpen] = useState<boolean>(false);
   const configImportRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -301,10 +302,9 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   ].map((item) => `${item.title} ${item.desc}`).join(' ') + ' тема цветовая схема интерфейса масштаб размер текста панелей кнопок значков акцент короткие названия стратегий сортировка списка стратегий карточки лучших стратегий список стратегий под кнопкой подключения режим разработчика движок обработки трафика winws winws2 youtube ws загрузка видео googlevideo папка zapret резервные копии отчёты тестирования записи журнала копии системного hosts';
   const noSearchResults = Boolean(query) && !searchableSettingsText.toLocaleLowerCase('ru-RU').includes(query);
 
-  const localBuildLabel =
-    appUpdateInfo?.currentShortSha || appUpdateState?.installedShortSha
-      ? `#${appUpdateInfo?.currentShortSha || appUpdateState?.installedShortSha}`
-      : 'Локальная';
+  const latestAppVersion = appUpdateInfo
+    ? appUpdateInfo.releaseVersion || (!appUpdateInfo.updateAvailable ? state.appVersion : null)
+    : null;
   const localChangelog = (state.changelog || [])[0] || null;
   const latestAppChanges = appUpdateInfo?.updateAvailable && appUpdateInfo.releaseNotes?.length
     ? {
@@ -342,13 +342,10 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                   {appUpdateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <Info size={18} />}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control {state.appVersion}</div>
+                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control</div>
                   <div className="about-status-line">
-                    {appUpdateInfo
-                      ? appUpdateInfo.updateAvailable
-                        ? `Доступно обновление · #${appUpdateInfo.latestShortSha}`
-                        : `Установлена актуальная сборка · ${localBuildLabel}`
-                      : 'Управление Zapret без установки службы'}
+                    Установлено v{state.appVersion}
+                    {appUpdateInfo ? ` · последний релиз v${latestAppVersion || state.appVersion}` : ''}
                   </div>
                 </div>
               </div>
@@ -369,7 +366,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
               )}
               <button type="button" className="btn btn-tonal" disabled={installingAppUpdate || checkingAppUpdate} onClick={onCheckAppUpdate}><RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />{checkingAppUpdate ? 'Проверка...' : 'Проверить'}</button>
               {state.rollbackInfo?.available && (
-                <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
+                <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={() => setRollbackConfirmOpen(true)}>
                   <RotateCcw size={14} />
                   Откатить обновление
                 </button>
@@ -410,7 +407,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
               {updateInfo?.updateAvailable && <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}><CheckCircle2 size={14} />Пропустить обновление</button>}
               {updateInfo?.updateAvailable && <button type="button" className="btn btn-primary" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}><Download size={14} />{downloadingZapretZip ? 'Загрузка...' : 'Обновить'}</button>}
               <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}><RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />{checkingUpdate ? 'Проверка...' : 'Проверить'}</button>
-              {state.rollbackInfo?.available && <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}><RotateCcw size={14} />Откатить обновление</button>}
+              {state.rollbackInfo?.available && <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={() => setRollbackConfirmOpen(true)}><RotateCcw size={14} />Откатить обновление</button>}
               <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}><ExternalLink size={14} />Релизы</button>
             </div>
           </div>
@@ -481,6 +478,22 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {mode === 'about' && rollbackConfirmOpen && !installingAppUpdate && (
+        <ModalBackdrop onClose={() => setRollbackConfirmOpen(false)}>
+          <div className="modal-panel rollback-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="rollback-confirm-title">
+            <div className="brand-mark rollback-confirm-icon"><RotateCcw size={22} /></div>
+            <div id="rollback-confirm-title" style={{ fontSize: '17px', fontWeight: 650 }}>Откатить обновление?</div>
+            <div style={{ fontSize: '13px', color: 'var(--m3-text-secondary)', lineHeight: 1.55 }}>
+              Будет восстановлена предыдущая версия Zapret Control и поставляемых компонентов. Программа автоматически перезапустится.
+            </div>
+            <div className="rollback-confirm-actions">
+              <button type="button" className="btn btn-surface" onClick={() => setRollbackConfirmOpen(false)}>Отмена</button>
+              <button type="button" className="btn btn-danger-tonal" onClick={() => { setRollbackConfirmOpen(false); void handleRollbackUpdate(); }}><RotateCcw size={14} />Откатить</button>
+            </div>
+          </div>
+        </ModalBackdrop>
       )}
 
       {/* Modal Overlay while Installing Self-Update */}
