@@ -89,6 +89,8 @@ import {
 const STATIC_DIR = path.join(APP_DIR, 'static');
 const PORT = Number(process.env.PORT || 3847);
 const HOST = process.env.HOST || '0.0.0.0';
+const APP_VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(APP_DIR, 'package.json'), 'utf8')).version || 'неизвестно'; } catch { return 'неизвестно'; } })();
+
 const SERVER_BOOT_ID = crypto.randomUUID();
 
 function readProgramChangelog() {
@@ -242,6 +244,7 @@ function buildFullState() {
       : latestRun;
 
   return {
+    appVersion: APP_VERSION,
     platform: {
       os: os.platform(),
       arch: os.arch(),
@@ -404,6 +407,19 @@ async function handleApi(req, res, pathname, urlObj) {
     return;
   }
 
+  if (method === 'POST' && pathname === '/api/navigation/consume') {
+    const navigationPath = path.join(APP_DIR, 'data', 'pending-navigation.txt');
+    let tab = null;
+    try {
+      if (fs.existsSync(navigationPath)) {
+        tab = fs.readFileSync(navigationPath, 'utf8').trim() || null;
+        fs.rmSync(navigationPath, { force: true });
+      }
+    } catch { tab = null; }
+    sendJson(res, 200, { tab });
+    return;
+  }
+
   if (method === 'POST' && pathname === '/api/settings') {
     if (getSteamSpeedJobState().running) {
       throw new Error('Настройки нельзя менять во время теста скорости Steam');
@@ -436,6 +452,9 @@ async function handleApi(req, res, pathname, urlObj) {
     } else if ((body.packetEngine && body.packetEngine !== prev.packetEngine) || engineAdjustedStrategy) {
       syncCurrentStateToActiveProfile(updated.zapretDir);
       await restartIfRunning();
+    } else if (body.youtubeWsMode && body.youtubeWsMode !== prev.youtubeWsMode) {
+      await restartIfRunning();
+      appendEventLog('filter', `Режим YouTube WS: ${updated.youtubeWsMode}`);
     }
     if (body.launchOnWindowsStartup !== undefined || body.startMinimizedToTray !== undefined) {
       if (

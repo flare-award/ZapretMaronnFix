@@ -16,7 +16,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Zapret Control")]
 [assembly: AssemblyDescription("Desktop Controller for Zapret")]
-[assembly: AssemblyVersion("1.2.3.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace ZapretControlHost
 {
@@ -303,7 +303,7 @@ namespace ZapretControlHost
         {
             uiSync = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             repoRoot = ResolveRepoRoot();
-            efficientBackgroundMode = ReadBooleanSetting("efficientBackgroundMode", true);
+            efficientBackgroundMode = ReadBooleanSetting("efficientBackgroundMode", false);
             port = FindAvailablePort(preferredPort, waitForPreferredPort);
 
             LoadBrandIcons(repoRoot, out smallIcon, out largeIcon);
@@ -315,6 +315,11 @@ namespace ZapretControlHost
             };
             trayIcon.MouseUp += OnTrayMouseUp;
             trayIcon.DoubleClick += (s, e) => OpenAppWindow();
+            trayIcon.BalloonTipClicked += (s, e) =>
+            {
+                WritePendingNavigation("tests");
+                OpenAppWindow();
+            };
 
             StartBackendServer();
             WaitForServerReady(port, 4800);
@@ -436,7 +441,7 @@ namespace ZapretControlHost
                 observedActiveTest = false;
                 IntPtr appWindow = Program.FindZapretControlWindow();
                 bool appIsForeground = appWindow != IntPtr.Zero && NativeWin32.GetForegroundWindow() == appWindow;
-                if (!appIsForeground)
+                if (!appIsForeground && ReadBooleanSetting("nativeNotificationsEnabled", true) && ReadBooleanSetting("notifyTestCompleted", true))
                 {
                     try
                     {
@@ -925,6 +930,17 @@ namespace ZapretControlHost
                 }
             }
             return false;
+        }
+
+        private void WritePendingNavigation(string tab)
+        {
+            try
+            {
+                string dataDir = Path.Combine(repoRoot, "app", "data");
+                Directory.CreateDirectory(dataDir);
+                File.WriteAllText(Path.Combine(dataDir, "pending-navigation.txt"), tab, Encoding.UTF8);
+            }
+            catch { }
         }
 
         private void OpenAppWindow()

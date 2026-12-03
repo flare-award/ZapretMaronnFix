@@ -3,7 +3,6 @@ import {
   Power,
   Search,
   Gauge,
-  ArrowUpDown,
   Gamepad2,
   Network,
   Terminal,
@@ -39,9 +38,9 @@ import {
   getGoalLabel,
   getGoalMetrics,
   GoalFilter,
-  SortOption,
   sortStrategiesWithMetrics,
   stripBatExtension,
+  formatStrategyDisplayName,
 } from '../utils/metrics';
 import { SeamlessSelect } from '../components/SeamlessSelect';
 import { ModalBackdrop } from '../components/ModalBackdrop';
@@ -94,7 +93,6 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
   const [search, setSearch] = useState('');
   const [goal, setGoal] = useState<GoalFilter>('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>('name');
   const [inspectStrategy, setInspectStrategy] = useState<StrategyItem | null>(null);
 
   // Quick Live Availability Probe (#1)
@@ -168,8 +166,8 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
     if (onlyFavorites) {
       base = base.filter((s) => favoritesSet.has(s.fileName));
     }
-    return sortStrategiesWithMetrics(base, metricsLookup, goal, sortBy, favoritesSet);
-  }, [strategies, search, metricsLookup, goal, sortBy, devMode, onlyFavorites, favoritesSet]);
+    return sortStrategiesWithMetrics(base, metricsLookup, goal, settings.strategySortMode, favoritesSet);
+  }, [strategies, search, metricsLookup, goal, settings.strategySortMode, devMode, onlyFavorites, favoritesSet]);
 
   const tlsBinOptions = useMemo(() => {
     const bins = filters.activeFakes.availableBins.filter((b) =>
@@ -301,7 +299,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
               : 'Обход остановлен'}
         </div>
         <div className="power-strategy-label mono">
-          {currentStrategyObj ? stripBatExtension(currentStrategyObj.fileName) : 'Стратегии не найдены'}
+          {currentStrategyObj ? formatStrategyDisplayName(currentStrategyObj.fileName, settings.shortStrategyNames) : 'Стратегии не найдены'}
         </div>
         {runtime.lastExitReason && !runtime.running && (
           <div style={{ fontSize: '11.5px', color: 'var(--m3-warn)', marginTop: '4px' }}>
@@ -498,17 +496,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
             />
           </div>
 
-          <SeamlessSelect
-            className="toolbar-sort-dropdown"
-            value={sortBy}
-            icon={<ArrowUpDown size={14} />}
-            options={[
-              { value: 'best', label: 'Лучший результат' },
-              { value: 'latency', label: 'По задержке (мс)' },
-              { value: 'name', label: 'По названию (А-Я)' },
-            ]}
-            onChange={(val) => setSortBy(val as SortOption)}
-          />
+
 
           {devMode && (
             <button
@@ -539,7 +527,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
           >
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {testJob.phaseLabel ? `${testJob.phaseLabel} - ` : 'Проверка: '}
-              {testJob.currentStrategy ? stripBatExtension(testJob.currentStrategy) : 'подготовка...'}
+              {testJob.currentStrategy ? formatStrategyDisplayName(testJob.currentStrategy, settings.shortStrategyNames) : 'подготовка...'}
             </span>
             <span className="mono" style={{ flexShrink: 0 }}>
               {testJob.completedCount} / {testJob.totalCount}
@@ -563,6 +551,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
             const m = settings.trackStrategyHistory !== false ? metricsLookup.get(s.fileName.toLowerCase()) : undefined;
             const goalStat = getGoalMetrics(m, goal);
             const fullStrategyName = stripBatExtension(s.fileName);
+            const visibleStrategyName = formatStrategyDisplayName(s.fileName, settings.shortStrategyNames);
 
             return (
               <div
@@ -577,7 +566,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
                 <div className="strategy-main">
                   <div className="strategy-name-line">
                     <span className="strategy-title" title={fullStrategyName}>
-                      {fullStrategyName}
+                      {visibleStrategyName}
                     </span>
                     {s.isCustom && (
                       <span className="score-pill" style={{ fontSize: '10.5px', flexShrink: 0 }}>
@@ -719,7 +708,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
               <div>
                 <div style={{ fontSize: '15.5px', fontWeight: 600 }}>
-                  {stripBatExtension(inspectStrategy.fileName)}
+                  {formatStrategyDisplayName(inspectStrategy.fileName, settings.shortStrategyNames)}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)', marginTop: '2px' }}>
                   Команда запуска winws.exe

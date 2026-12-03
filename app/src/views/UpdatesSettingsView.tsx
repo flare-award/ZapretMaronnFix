@@ -8,6 +8,10 @@ import {
   Archive,
   RotateCcw,
   Settings2,
+  Bell,
+  Rocket,
+  Activity,
+  Youtube,
   CheckCircle2,
   ArrowUpCircle,
   Save,
@@ -18,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { ModalBackdrop } from '../components/ModalBackdrop';
+import { SeamlessSelect } from '../components/SeamlessSelect';
 import type {
   AppProgramUpdateResult,
   AppSettings,
@@ -292,68 +297,43 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
     }
   };
 
-  const startupSwitches: Array<{
-    key: keyof AppSettings;
-    title: string;
-    desc: string;
-  }> = [
-    {
-      key: 'autoStartStrategyOnLaunch',
-      title: 'Включать стратегию при запуске программы',
-      desc: 'Сразу запускает стратегию текущего профиля при открытии',
-    },
-    {
-      key: 'launchOnWindowsStartup',
-      title: 'Запускать при старте Windows',
-      desc: 'Автозагрузка при входе в систему без установки службы',
-    },
-    {
-      key: 'startMinimizedToTray',
-      title: 'Запускать свёрнутой в трей',
-      desc: 'При старте с Windows не открывать главное окно на экране',
-    },
-    {
-      key: 'minimizeToTrayOnClose',
-      title: 'Сворачивать в трей при закрытии окна',
-      desc: 'Крестик скрывает окно в трей, обход продолжает работать',
-    },
-    {
-      key: 'autoRestartOnCrash',
-      title: 'Перезапускать при неожиданном сбое winws.exe',
-      desc: 'Автоматически поднимает обход после сна ПК или сброса сети',
-    },
-    {
-      key: 'autoRestartOnFilterChange',
-      title: 'Сразу применять изменения фильтров и списков',
-      desc: 'Перезапускает активный обход при смене профиля или списков',
-    },
-    {
-      key: 'autoCheckUpdates',
-      title: 'Проверять обновления при запуске',
-      desc: 'Фоновая проверка новых версий компонентов Zapret',
-    },
-    {
-      key: 'trackStrategyHistory',
-      title: 'История работоспособности стратегий',
-      desc: 'Показывает последний реальный результат и дату проверки; выключено по умолчанию',
-    },
-    {
-      key: 'eventLogEnabled',
-      title: 'Журнал событий',
-      desc: 'Записывает только важные действия без постоянного опроса и фоновой нагрузки',
-    },
-    {
-      key: 'efficientBackgroundMode',
-      title: 'Экономный фоновый режим',
-      desc: 'Снижает частоту второстепенных обновлений, когда окно находится в трее',
-    },
+  type SwitchSetting = { key: keyof AppSettings; title: string; desc: string };
+  const startupSwitches: SwitchSetting[] = [
+    { key: 'launchOnWindowsStartup', title: 'Автоматически открывать Zapret при запуске компьютера', desc: 'Запускает программу после входа в Windows' },
+    { key: 'startMinimizedToTray', title: 'Запускать Zapret в свёрнутом виде', desc: 'При автозапуске не открывает главное окно' },
+    { key: 'autoStartStrategyOnLaunch', title: 'Включать обход при запуске программы', desc: 'Сразу запускает стратегию текущего профиля' },
+  ];
+  const behaviorSwitches: SwitchSetting[] = [
+    { key: 'minimizeToTrayOnClose', title: 'Сворачивать в трей при закрытии окна', desc: 'Крестик скрывает окно, а обход продолжает работать' },
+    { key: 'autoRestartOnCrash', title: 'Перезапускать при неожиданном сбое', desc: 'Восстанавливает обход после сбоя, сна ПК или сброса сети' },
+    { key: 'autoRestartOnFilterChange', title: 'Сразу применять изменения фильтров и списков', desc: 'Перезапускает активный обход после изменений' },
+  ];
+  const updateSwitches: SwitchSetting[] = [
+    { key: 'autoUpdateApp', title: 'Автообновление программы', desc: 'Автоматически устанавливает новую версию Zapret Control' },
+    { key: 'autoCheckUpdates', title: 'Проверять обновления Zapret при запуске', desc: 'Ищет новые версии компонентов и стратегий Zapret' },
+  ];
+  const historySwitches: SwitchSetting[] = [
+    { key: 'trackStrategyHistory', title: 'История работоспособности стратегий', desc: 'Показывает последний реальный результат и дату проверки' },
+    { key: 'eventLogEnabled', title: 'Журнал событий', desc: 'Записывает только важные действия программы' },
+    { key: 'efficientBackgroundMode', title: 'Экономный фоновый режим', desc: 'Снижает частоту второстепенных обновлений в трее' },
+  ];
+  const notificationSwitches: SwitchSetting[] = [
+    { key: 'nativeNotificationsEnabled', title: 'Нативные уведомления Windows', desc: 'Разрешает программе показывать системные уведомления' },
+    { key: 'notifyTestCompleted', title: 'Завершение тестирования', desc: 'Сообщает, когда проверка стратегий закончена' },
+    { key: 'notifyAppUpdates', title: 'Обновления Zapret Control', desc: 'Сообщает о новой версии программы' },
+    { key: 'notifyZapretUpdates', title: 'Обновления Zapret', desc: 'Сообщает о новых компонентах и стратегиях' },
   ];
 
   const isClassicStackedLayout = settings.connectLayout === 'stacked';
   const showBestCards = settings.showBestStrategyCards !== false;
   const developerMode = Boolean(settings.developerMode);
   const query = settingsQuery.trim().toLocaleLowerCase('ru-RU');
-  const sectionMatches = (terms: string) => !query || terms.toLocaleLowerCase('ru-RU').includes(query);
+  const itemMatches = (...terms: string[]) => !query || terms.join(' ').toLocaleLowerCase('ru-RU').includes(query);
+  const visibleSwitches = (items: SwitchSetting[]) => items.filter((item) => itemMatches(item.title, item.desc));
+  const searchableSettingsText = [
+    ...startupSwitches, ...behaviorSwitches, ...updateSwitches, ...historySwitches, ...notificationSwitches,
+  ].map((item) => `${item.title} ${item.desc}`).join(' ') + ' тема цветовая схема интерфейса масштаб размер текста панелей кнопок значков акцент короткие названия стратегий сортировка списка стратегий карточки лучших стратегий список стратегий под кнопкой подключения режим разработчика движок обработки трафика winws winws2 youtube ws загрузка видео googlevideo папка zapret резервные копии отчёты тестирования записи журнала копии системного hosts';
+  const noSearchResults = Boolean(query) && !searchableSettingsText.toLocaleLowerCase('ru-RU').includes(query);
 
   const localBuildLabel =
     appUpdateInfo?.currentShortSha || appUpdateState?.installedShortSha
@@ -368,15 +348,25 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
       }
     : localChangelog;
 
+  const renderSwitchRow = (item: SwitchSetting, checkedOverride?: boolean, onToggleOverride?: () => void) => {
+    const checked = checkedOverride ?? Boolean(settings[item.key]);
+    const dependentNotification = ['notifyTestCompleted', 'notifyAppUpdates', 'notifyZapretUpdates'].includes(String(item.key));
+    return (
+      <div key={String(item.key)} className={`m3-switch-row ${dependentNotification && !settings.nativeNotificationsEnabled ? 'setting-disabled' : ''}`}>
+        <div className="m3-switch-info"><div className="m3-switch-title">{item.title}</div><div className="m3-switch-desc">{item.desc}</div></div>
+        <button type="button" role="switch" aria-checked={checked} disabled={dependentNotification && !settings.nativeNotificationsEnabled} className={`m3-switch ${checked ? 'checked' : ''}`} onClick={onToggleOverride || (() => onUpdateSettings({ [item.key]: !checked }))}><span className="m3-switch-thumb" /></button>
+      </div>
+    );
+  };
+
+  const renderSwitchSection = (title: string, icon: React.ReactNode, items: SwitchSetting[]) => {
+    const visible = visibleSwitches(items);
+    if (visible.length === 0) return null;
+    return <div className="m3-card settings-section-card"><div className="settings-section-title"><div className="brand-mark">{icon}</div><span>{title}</span></div><div className="settings-rows">{visible.map((item) => renderSwitchRow(item))}</div></div>;
+  };
+
   return (
     <div className="content-container">
-      {mode === 'settings' && (
-        <div className="input-wrap" style={{ maxWidth: 520 }}>
-          <Search size={14} className="input-icon" />
-          <input className="m3-input with-icon" value={settingsQuery} onChange={(e) => setSettingsQuery(e.target.value)} placeholder="Поиск по настройкам..." />
-        </div>
-      )}
-
       {mode === 'about' && (
         <>
           <div className="m3-card about-hero">
@@ -386,7 +376,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                   {appUpdateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <Info size={18} />}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control 1.2.3</div>
+                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control {state.appVersion}</div>
                   <div className="about-status-line">
                     {appUpdateInfo
                       ? appUpdateInfo.updateAvailable
@@ -407,7 +397,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                 <button
                   type="button"
                   className={appUpdateInfo?.updateAvailable ? 'btn btn-surface' : 'btn btn-tonal'}
-                  disabled={checkingAppUpdate || installingAppUpdate}
+                  disabled={installingAppUpdate}
                   onClick={onCheckAppUpdate}
                 >
                   <RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />
@@ -425,18 +415,10 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                     : ''}
                 </div>
                 <ul>
-                  {latestAppChanges.changes.slice(0, 3).map((change, index) => <li key={index}>{change}</li>)}
+                  {latestAppChanges.changes.map((change, index) => <li key={index}>{change}</li>)}
                 </ul>
               </div>
             )}
-
-            <div className="m3-switch-row about-auto-update">
-              <div className="m3-switch-info">
-                <div className="m3-switch-title">Автоматически проверять обновления программы</div>
-                <div className="m3-switch-desc">Проверка выполняется в фоне при запуске Zapret Control</div>
-              </div>
-              <button type="button" role="switch" aria-checked={settings.autoCheckAppUpdates} className={`m3-switch ${settings.autoCheckAppUpdates ? 'checked' : ''}`} onClick={() => onUpdateSettings({ autoCheckAppUpdates: !settings.autoCheckAppUpdates })}><span className="m3-switch-thumb" /></button>
-            </div>
 
             <div className="about-secondary-actions">
               {state.rollbackInfo?.available && (
@@ -479,7 +461,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                     Пропустить обновление
                   </button>
                 )}
-                <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}>
+                <button type="button" className="btn btn-tonal" onClick={onCheckUpdate}>
                   <RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />
                   {checkingUpdate ? 'Проверка...' : 'Проверить'}
                 </button>
@@ -487,13 +469,13 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
             </div>
 
             <div className="about-secondary-actions">
-              <button type="button" className="btn btn-tonal" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}>
-                <Download size={14} />
-                {downloadingZapretZip ? 'Загрузка...' : 'Скачать Zapret'}
-              </button>
               <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}>
                 <ExternalLink size={14} />
                 Релизы Zapret
+              </button>
+              <button type="button" className="btn btn-tonal" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}>
+                <Download size={14} />
+                {downloadingZapretZip ? 'Загрузка...' : 'Скачать Zapret'}
               </button>
             </div>
 
@@ -509,261 +491,79 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
       {mode === 'settings' && (
         <>
-      {/* 3. Interface & Display Settings */}
-      <div className="m3-card" style={{ display: sectionMatches('интерфейс тема светлая тёмная системная акцент цвет масштаб компактный стандартный увеличенный карточки стратегии разработчик') ? undefined : 'none' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-          <div className="brand-mark">
-            <LayoutPanelLeft size={18} />
-          </div>
-          <div style={{ fontSize: '15px', fontWeight: 600 }}>Интерфейс</div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div className="m3-switch-row">
-            <div className="m3-switch-info">
-              <div className="m3-switch-title">Тема</div>
-              <div className="m3-switch-desc">Тёмная используется по умолчанию</div>
-            </div>
-            <div className="chip-row">
-              {([['dark', 'Тёмная'], ['light', 'Светлая'], ['system', 'Системная']] as const).map(([theme, label]) => (
-                <button key={theme} type="button" className={`m3-chip ${settings.theme === theme ? 'selected' : ''}`} onClick={() => onUpdateSettings({ theme })}>
-                  {label}
-                </button>
-              ))}
+          <div className="settings-search-panel">
+            <div className="input-wrap settings-search-wrap">
+              <Search size={16} className="input-icon" />
+              <input
+                className="m3-input with-icon settings-search-input"
+                value={settingsQuery}
+                onChange={(event) => setSettingsQuery(event.target.value)}
+                placeholder="Найти настройку"
+                aria-label="Поиск по настройкам"
+              />
             </div>
           </div>
+          {noSearchResults && <div className="settings-search-empty">Настройки по этому запросу не найдены</div>}
 
-          <div className="m3-switch-row">
-            <div className="m3-switch-info">
-              <div className="m3-switch-title">Масштаб интерфейса</div>
-              <div className="m3-switch-desc">Масштабирует весь интерфейс: текст, панели, кнопки и значки</div>
-            </div>
-            <div className="chip-row">
-              {([['compact', 'Компактный'], ['standard', 'Стандартный'], ['comfortable', 'Увеличенный']] as const).map(([density, label]) => (
-                <button key={density} type="button" className={`m3-chip ${settings.density === density ? 'selected' : ''}`} onClick={() => onUpdateSettings({ density })}>{label}</button>
-              ))}
-            </div>
-          </div>
-
-          <div className="m3-switch-row">
-            <div className="m3-switch-info">
-              <div className="m3-switch-title">Акцент</div>
-              <div className="m3-switch-desc">Цвет основных кнопок и выделений</div>
-            </div>
-            <div className="accent-options" role="radiogroup" aria-label="Цвет акцента">
-              {([['blue', 'Синий', '#79a9f5'], ['violet', 'Фиолетовый', '#a98ae8'], ['green', 'Зелёный', '#55b984'], ['orange', 'Оранжевый', '#e78a35'], ['red', 'Красный', '#df5b55'], ['yellow', 'Жёлтый', '#d2ad25'], ['pink', 'Розовый', '#df78ad'], ['cyan', 'Бирюзовый', '#35b8b2']] as const).map(([accent, label, color]) => (
-                <button
-                  key={accent}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.accent === accent}
-                  aria-label={label}
-                  title={label}
-                  className={`accent-swatch ${settings.accent === accent ? 'selected' : ''}`}
-                  style={{ '--swatch': color } as React.CSSProperties}
-                  onClick={() => onUpdateSettings({ accent })}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="m3-switch-row">
-            <div className="m3-switch-info">
-              <div className="m3-switch-title">Карточки лучших стратегий во вкладке "Тесты"</div>
-              <div className="m3-switch-desc">Быстрые рекомендации для Discord, YouTube и других сервисов</div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showBestCards}
-              className={`m3-switch ${showBestCards ? 'checked' : ''}`}
-              onClick={() => onUpdateSettings({ showBestStrategyCards: !showBestCards })}
-            >
-              <span className="m3-switch-thumb" />
-            </button>
-          </div>
-
-          <div className="m3-switch-row">
-            <div className="m3-switch-info">
-              <div className="m3-switch-title">Список стратегий под кнопкой подключения</div>
-              <div className="m3-switch-desc">Вертикальная раскладка главного экрана вместо двух колонок</div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isClassicStackedLayout}
-              className={`m3-switch ${isClassicStackedLayout ? 'checked' : ''}`}
-              onClick={() =>
-                onUpdateSettings({
-                  connectLayout: isClassicStackedLayout ? 'split' : 'stacked',
-                })
-              }
-            >
-              <span className="m3-switch-thumb" />
-            </button>
-          </div>
-
-          <div className="m3-switch-row">
-            <div className="m3-switch-info">
-              <div className="m3-switch-title">Режим разработчика</div>
-              <div className="m3-switch-desc">
-                Конструктор своих стратегий, параметры движка winws и протоколы HTTP/TLS
+          {itemMatches('интерфейс тема цветовая схема масштаб размер текста панелей кнопок значков акцент цвет карточки лучшие рекомендации короткие названия стратегии сортировка список под кнопкой подключение вертикальная раскладка разработчик конструктор параметры движка расположение') && (
+            <div className="m3-card settings-section-card">
+              <div className="settings-section-title"><div className="brand-mark"><LayoutPanelLeft size={18} /></div><span>Интерфейс</span></div>
+              <div className="settings-rows">
+                {itemMatches('тема тёмная светлая системная') && (
+                  <div className="m3-switch-row"><div className="m3-switch-info"><div className="m3-switch-title">Тема</div><div className="m3-switch-desc">Цветовая схема интерфейса</div></div><div className="chip-row">{([['dark', 'Тёмная'], ['light', 'Светлая'], ['system', 'Системная']] as const).map(([theme, label]) => <button key={theme} type="button" className={`m3-chip ${settings.theme === theme ? 'selected' : ''}`} onClick={() => onUpdateSettings({ theme })}>{label}</button>)}</div></div>
+                )}
+                {itemMatches('масштаб интерфейса компактный по умолчанию просторный') && (
+                  <div className="m3-switch-row"><div className="m3-switch-info"><div className="m3-switch-title">Масштаб интерфейса</div><div className="m3-switch-desc">Размер текста, панелей, кнопок и значков</div></div><div className="chip-row">{([['compact', 'Компактный'], ['standard', 'По умолчанию'], ['comfortable', 'Просторный']] as const).map(([density, label]) => <button key={density} type="button" className={`m3-chip ${settings.density === density ? 'selected' : ''}`} onClick={() => onUpdateSettings({ density })}>{label}</button>)}</div></div>
+                )}
+                {itemMatches('акцент цвет синий голубой бирюзовый зелёный жёлтый оранжевый красный розовый фиолетовый') && (
+                  <div className="m3-switch-row"><div className="m3-switch-info"><div className="m3-switch-title">Акцент</div><div className="m3-switch-desc">Цвет основных кнопок и выделений</div></div><div className="accent-options" role="radiogroup" aria-label="Цвет акцента">{([['blue', 'Синий', '#79a9f5'], ['cyan', 'Бирюзовый', '#35b8b2'], ['green', 'Зелёный', '#55b984'], ['yellow', 'Жёлтый', '#d2ad25'], ['orange', 'Оранжевый', '#e78a35'], ['red', 'Красный', '#df5b55'], ['pink', 'Розовый', '#df78ad'], ['violet', 'Фиолетовый', '#a98ae8']] as const).map(([accent, label, color]) => <button key={accent} type="button" role="radio" aria-checked={settings.accent === accent} aria-label={label} title={label} className={`accent-swatch ${settings.accent === accent ? 'selected' : ''}`} style={{ '--swatch': color } as React.CSSProperties} onClick={() => onUpdateSettings({ accent })} />)}</div></div>
+                )}
+                {itemMatches('короткие названия стратегий') && renderSwitchRow({ key: 'shortStrategyNames', title: 'Короткие названия стратегий', desc: 'Показывает ALT11 вместо general (ALT11)' })}
+                {itemMatches('сортировка списка стратегий лучший результат задержка название') && (
+                  <div className="settings-choice-row"><div className="m3-switch-title">Сортировка списка стратегий</div><div className="settings-radio-options" role="radiogroup">{([['best', 'Лучший результат'], ['latency', 'По задержке (мс)'], ['name', 'По названию (А-Я)']] as const).map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={settings.strategySortMode === value} className="settings-radio-option" onClick={() => onUpdateSettings({ strategySortMode: value })}><span className={`settings-radio-dot ${settings.strategySortMode === value ? 'selected' : ''}`} />{label}</button>)}</div></div>
+                )}
+                {itemMatches('карточки лучших стратегий тесты рекомендации') && renderSwitchRow({ key: 'showBestStrategyCards', title: 'Карточки лучших стратегий во вкладке «Тесты»', desc: 'Быстрые рекомендации для сервисов' })}
+                {itemMatches('список стратегий под кнопкой подключения расположение') && renderSwitchRow({ key: 'connectLayout', title: 'Список стратегий под кнопкой подключения', desc: 'Вертикальная раскладка главного экрана' }, isClassicStackedLayout, () => onUpdateSettings({ connectLayout: isClassicStackedLayout ? 'split' : 'stacked' }))}
+                {itemMatches('режим разработчика конструктор стратегий') && renderSwitchRow({ key: 'developerMode', title: 'Режим разработчика', desc: 'Конструктор своих стратегий и параметры движка' }, developerMode)}
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={developerMode}
-              className={`m3-switch ${developerMode ? 'checked' : ''}`}
-              onClick={() => onUpdateSettings({ developerMode: !developerMode })}
-            >
-              <span className="m3-switch-thumb" />
-            </button>
-          </div>
-        </div>
-      </div>
+          )}
 
-      <div className="m3-card" style={{ display: sectionMatches('движок winws winws2 совместимость новый классический') ? undefined : 'none' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <div className="brand-mark"><Cpu size={18} /></div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>Движок обработки трафика</div>
-            <div style={{ fontSize: 12, color: 'var(--m3-text-secondary)', marginTop: 2 }}>Определяет, какой набор совместимых стратегий используется</div>
-          </div>
-        </div>
-        <div className="engine-selector" role="radiogroup" aria-label="Движок обработки трафика">
-          <button type="button" role="radio" aria-checked={settings.packetEngine === 'winws2'} className={`engine-option ${settings.packetEngine === 'winws2' ? 'selected' : ''}`} onClick={() => onUpdateSettings({ packetEngine: 'winws2', engineUpgradePromptSeen: true })}>
-            <span><strong>winws2</strong><small>Новый и рекомендуемый</small></span>
-            <p>Актуальные стратегии Zapret и поддержка будущих обновлений.</p>
-          </button>
-          <button type="button" role="radio" aria-checked={settings.packetEngine === 'winws'} className={`engine-option ${settings.packetEngine === 'winws' ? 'selected' : ''}`} onClick={() => onUpdateSettings({ packetEngine: 'winws', engineUpgradePromptSeen: true })}>
-            <span><strong>winws</strong><small>Классический и совместимый</small></span>
-            <p>Для систем, где прежний движок и старые стратегии работают лучше.</p>
-          </button>
-        </div>
-      </div>
-
-      {/* 4. Program Startup & Behavior Settings */}
-      <div className="m3-card" style={{ display: sectionMatches('автозапуск поведение трей запуск стратегия обновления история журнал фон') ? undefined : 'none' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-          <div className="brand-mark">
-            <Settings2 size={18} />
-          </div>
-          <div style={{ fontSize: '15px', fontWeight: 600 }}>Автозапуск и поведение</div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {startupSwitches.map((sw) => {
-            const checked = Boolean(settings[sw.key]);
-            return (
-              <div key={sw.key} className="m3-switch-row">
-                <div className="m3-switch-info">
-                  <div className="m3-switch-title">{sw.title}</div>
-                  <div className="m3-switch-desc">{sw.desc}</div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={checked}
-                  className={`m3-switch ${checked ? 'checked' : ''}`}
-                  onClick={() => onUpdateSettings({ [sw.key]: !checked })}
-                >
-                  <span className="m3-switch-thumb" />
-                </button>
+          {itemMatches('движок обработка трафика winws winws2 классический рекомендуемый') && (
+            <div className="m3-card settings-section-card">
+              <div className="settings-section-title"><div className="brand-mark"><Cpu size={18} /></div><span>Движок обработки трафика</span></div>
+              <div className="engine-selector" role="radiogroup" aria-label="Движок обработки трафика">
+                <button type="button" role="radio" aria-checked={settings.packetEngine === 'winws2'} className={`engine-option ${settings.packetEngine === 'winws2' ? 'selected' : ''}`} onClick={() => onUpdateSettings({ packetEngine: 'winws2', engineUpgradePromptSeen: true })}><span><strong>winws2</strong><small>Новый и рекомендуемый</small></span><p>Актуальные стратегии и новые возможности.</p></button>
+                <button type="button" role="radio" aria-checked={settings.packetEngine === 'winws'} className={`engine-option ${settings.packetEngine === 'winws' ? 'selected' : ''}`} onClick={() => onUpdateSettings({ packetEngine: 'winws', engineUpgradePromptSeen: true })}><span><strong>winws</strong><small>Классический</small></span><p>Совместимость со старыми стратегиями.</p></button>
               </div>
-            );
-          })}
-        </div>
-      </div>
+            </div>
+          )}
 
-      {/* 5. Zapret Folder & Full Configuration Backup / Restore (#11) */}
-      <div className="m3-card" style={{ display: sectionMatches('папка zapret резервные копии экспорт импорт восстановить история отчёты хранение') ? undefined : 'none' }}>
-        <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: '4px' }}>
-          Папка Zapret и резервные копии
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--m3-text-secondary)', marginBottom: '12px' }}>
-          Сохраните все свои профили, настройки, списки и стратегии в один файл или перенесите их на другой ПК.
-        </div>
+          {itemMatches('youtube ws загрузка видео googlevideo скорость режим') && (
+            <div className="m3-card settings-section-card">
+              <div className="settings-section-title"><div className="brand-mark"><Youtube size={18} /></div><div><span>YouTube WS</span><div className="m3-switch-desc">Помогает загрузке видео через отдельный профиль Googlevideo, иногда ценой скорости</div></div></div>
+              <div className="settings-radio-options youtube-ws-options" role="radiogroup">{([['disabled', 'Выключен'], ['ws-disorder', 'Стандартный'], ['ws-disorder2', 'Альтернативный'], ['ws-fake', 'Усиленный']] as const).map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={settings.youtubeWsMode === value} className="settings-radio-option" onClick={() => onUpdateSettings({ youtubeWsMode: value })}><span className={`settings-radio-dot ${settings.youtubeWsMode === value ? 'selected' : ''}`} />{label}</button>)}</div>
+            </div>
+          )}
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-          <input
-            type="text"
-            className="m3-input mono"
-            style={{ flex: '1 1 300px' }}
-            value={customDir}
-            onChange={(e) => setCustomDir(e.target.value)}
-          />
-          <button
-            type="button"
-            className="btn btn-tonal"
-            disabled={customDir.trim() === settings.zapretDir}
-            onClick={() => onUpdateSettings({ zapretDir: customDir.trim() })}
-          >
-            <Save size={14} />
-            Сменить папку
-          </button>
-          <button type="button" className="btn btn-surface" onClick={handleOpenFolder}>
-            <FolderOpen size={14} />
-            Открыть папку
-          </button>
-        </div>
+          {renderSwitchSection('Автозапуск', <Rocket size={18} />, startupSwitches)}
+          {renderSwitchSection('Поведение программы', <Settings2 size={18} />, behaviorSwitches)}
+          {renderSwitchSection('Обновления', <RefreshCw size={18} />, updateSwitches)}
+          {renderSwitchSection('Уведомления', <Bell size={18} />, notificationSwitches)}
+          {renderSwitchSection('Фоновая работа и история', <Activity size={18} />, historySwitches)}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 9, marginBottom: 12 }}>
-          <label className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <span style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>Отчёты тестирования</span>
-            <select className="m3-input" style={{ width: '100%' }} value={settings.testHistoryLimit} onChange={(e) => onUpdateSettings({ testHistoryLimit: Number(e.target.value) })}>
-              <option value={10}>Последние 10</option><option value={20}>Последние 20</option><option value={50}>Последние 50</option><option value={0}>Неограниченно</option>
-            </select>
-          </label>
-          <label className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <span style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>Записи журнала</span>
-            <select className="m3-input" style={{ width: '100%' }} value={settings.eventLogLimit} onChange={(e) => onUpdateSettings({ eventLogLimit: Number(e.target.value) })}>
-              <option value={100}>Последние 100</option><option value={200}>Последние 200</option><option value={500}>Последние 500</option><option value={0}>Неограниченно</option>
-            </select>
-          </label>
-          <label className="m3-card-compact" style={{ background: 'var(--m3-surface-low)' }}>
-            <span style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>Копии системного Hosts</span>
-            <select className="m3-input" style={{ width: '100%' }} value={settings.hostsBackupLimit} onChange={(e) => onUpdateSettings({ hostsBackupLimit: Number(e.target.value) })}>
-              <option value={3}>Последние 3</option><option value={5}>Последние 5</option><option value={10}>Последние 10</option><option value={0}>Неограниченно</option>
-            </select>
-          </label>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" disabled={backupBusy} onClick={handleExportConfig}>
-            <Download size={14} />
-            Экспорт конфигурации
-          </button>
-
-          <input
-            ref={configImportRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: 'none' }}
-            onChange={handleImportConfigFile}
-          />
-          <button
-            type="button"
-            className="btn btn-tonal"
-            disabled={backupBusy}
-            onClick={() => configImportRef.current?.click()}
-          >
-            <Upload size={14} />
-            Импорт конфигурации
-          </button>
-
-          <button type="button" className="btn btn-surface" disabled={backupBusy} onClick={handleSaveBackup}>
-            <Archive size={14} />
-            Бэкап списков
-          </button>
-
-          <button type="button" className="btn btn-surface" disabled={backupBusy} onClick={handleRestoreBackup}>
-            <RotateCcw size={14} />
-            Восстановить списки
-          </button>
-        </div>
-      </div>
-
+          {itemMatches('папка zapret резервные копии экспорт импорт восстановить отчёты тестирования записи журнала копии hosts хранение') && (
+            <div className="m3-card settings-section-card">
+              <div className="settings-section-title"><div className="brand-mark"><Archive size={18} /></div><span>Папка Zapret и резервные копии</span></div>
+              {itemMatches('папка zapret сменить открыть') && <div className="settings-folder-row"><input type="text" className="m3-input mono" value={customDir} onChange={(event) => setCustomDir(event.target.value)} /><button type="button" className="btn btn-tonal" disabled={customDir.trim() === settings.zapretDir} onClick={() => onUpdateSettings({ zapretDir: customDir.trim() })}><Save size={14} />Сменить папку</button><button type="button" className="btn btn-surface" onClick={handleOpenFolder}><FolderOpen size={14} />Открыть</button></div>}
+              <div className="retention-grid">
+                {itemMatches('отчёты тестирования хранение') && <div className="retention-control"><span>Отчёты тестирования</span><SeamlessSelect fullWidth value={String(settings.testHistoryLimit)} options={[{ value: '10', label: 'Последние 10' }, { value: '20', label: 'Последние 20' }, { value: '50', label: 'Последние 50' }, { value: '0', label: 'Неограниченно' }]} onChange={(value) => onUpdateSettings({ testHistoryLimit: Number(value) })} /></div>}
+                {itemMatches('записи журнала хранение') && <div className="retention-control"><span>Записи журнала</span><SeamlessSelect fullWidth value={String(settings.eventLogLimit)} options={[{ value: '100', label: 'Последние 100' }, { value: '200', label: 'Последние 200' }, { value: '500', label: 'Последние 500' }, { value: '0', label: 'Неограниченно' }]} onChange={(value) => onUpdateSettings({ eventLogLimit: Number(value) })} /></div>}
+                {itemMatches('копии системного hosts хранение') && <div className="retention-control"><span>Копии системного Hosts</span><SeamlessSelect fullWidth value={String(settings.hostsBackupLimit)} options={[{ value: '3', label: 'Последние 3' }, { value: '5', label: 'Последние 5' }, { value: '10', label: 'Последние 10' }, { value: '0', label: 'Неограниченно' }]} onChange={(value) => onUpdateSettings({ hostsBackupLimit: Number(value) })} /></div>}
+              </div>
+              {itemMatches('резервные копии экспорт импорт восстановить') && <div className="settings-backup-actions"><button type="button" className="btn btn-primary" disabled={backupBusy} onClick={handleExportConfig}><Download size={14} />Экспорт конфигурации</button><input ref={configImportRef} type="file" accept=".json,application/json" hidden onChange={handleImportConfigFile} /><button type="button" className="btn btn-tonal" disabled={backupBusy} onClick={() => configImportRef.current?.click()}><Upload size={14} />Импорт конфигурации</button><button type="button" className="btn btn-surface" disabled={backupBusy} onClick={handleSaveBackup}><Archive size={14} />Бэкап списков</button><button type="button" className="btn btn-surface" disabled={backupBusy} onClick={handleRestoreBackup}><RotateCcw size={14} />Восстановить списки</button></div>}
+            </div>
+          )}
         </>
       )}
 

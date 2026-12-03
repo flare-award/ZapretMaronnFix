@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Cable,
   Shield,
@@ -34,7 +34,7 @@ import { ListsView } from './views/ListsView';
 import { HostsView } from './views/HostsView';
 import { ToolsView } from './views/ToolsView';
 import { UpdatesSettingsView } from './views/UpdatesSettingsView';
-import { formatDuration } from './utils/metrics';
+import { formatDuration, formatStrategyDisplayName } from './utils/metrics';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { EngineUpgradePrompt } from './components/EngineUpgradePrompt';
 
@@ -53,7 +53,10 @@ const TAB_LABELS: Record<NavTab, string> = {
 };
 
 export const App: React.FC = () => {
-  const [tab, setTab] = useState<NavTab>('connect');
+  const [tab, setTab] = useState<NavTab>(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    return requested && Object.prototype.hasOwnProperty.call(TAB_LABELS, requested) ? requested as NavTab : 'connect';
+  });
   const [state, setState] = useState<FullAppState | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -61,6 +64,8 @@ export const App: React.FC = () => {
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppProgramUpdateResult | null>(null);
   const [checkingAppUpdate, setCheckingAppUpdate] = useState<boolean>(false);
+  const settingsRef = useRef<AppSettings | null>(null);
+  const initialLoadStartedRef = useRef(false);
   const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(null);
 
   // Lifted test history state so switching tabs never resets test results
@@ -71,10 +76,18 @@ export const App: React.FC = () => {
     setToast({ msg, isError });
   }, []);
 
-  const notifyWhenInactive = useCallback((title: string, body: string) => {
+  const notifyWhenInactive = useCallback((title: string, body: string, targetTab: NavTab, kind: 'test' | 'app-update' | 'zapret-update') => {
+    const settings = settingsRef.current;
+    if (!settings?.nativeNotificationsEnabled) return;
+    if (kind === 'test' && !settings.notifyTestCompleted) return;
+    if (kind === 'app-update' && !settings.notifyAppUpdates) return;
+    if (kind === 'zapret-update' && !settings.notifyZapretUpdates) return;
     if (document.visibilityState === 'visible' && document.hasFocus()) return;
     if (!('Notification' in window)) return;
-    const show = () => new Notification(title, { body, icon: '/favicon.ico' });
+    const show = () => {
+      const notification = new Notification(title, { body, icon: '/favicon.ico' });
+      notification.onclick = () => { window.focus(); setTab(targetTab); notification.close(); };
+    };
     if (Notification.permission === 'granted') show();
     else if (Notification.permission === 'default') void Notification.requestPermission().then((permission) => { if (permission === 'granted') show(); });
   }, []);
@@ -107,7 +120,7 @@ export const App: React.FC = () => {
       try {
         const res = await api.checkUpdates();
         setUpdateInfo(res);
-        if (silent && res.updateAvailable) notifyWhenInactive('Обновление Zapret', `Доступна новая версия Zapret v${res.latestVersion}`);
+        if (silent && res.updateAvailable) notifyWhenInactive('Обновление Zapret', `Доступна новая версия Zapret v${res.latestVersion}`, 'about', 'zapret-update');
         if (!silent) {
           notify(
             res.updateAvailable
@@ -125,18 +138,22 @@ export const App: React.FC = () => {
   );
 
   const handleCheckAppUpdate = useCallback(
-    async (silent = false) => {
+    async (silent = false, autoInstall = false) => {
       setCheckingAppUpdate(true);
       try {
         const res = await api.checkAppUpdate();
         setAppUpdateInfo(res);
-        if (silent && res.updateAvailable) notifyWhenInactive('Обновление Zapret Control', `Доступно обновление программы #${res.latestShortSha}`);
+        if (silent && res.updateAvailable) notifyWhenInactive('Обновление Zapret Control', `Доступно обновление программы #${res.latestShortSha}`, 'about', 'app-update');
         if (!silent) {
           notify(
             res.updateAvailable
               ? `Доступно обновление программы (#${res.latestShortSha})`
               : `Установлена последняя сборка программы (#${res.latestShortSha})`
           );
+        }
+        if (autoInstall && res.updateAvailable) {
+          notify('Новая версия найдена. Запускаю автоматическое обновление...');
+          await api.installAppUpdate();
         }
       } catch (err) {
         if (!silent) notify(err instanceof Error ? err.message : String(err), true);
@@ -149,15 +166,31 @@ export const App: React.FC = () => {
 
   // Initial load + optional background update check + clean post-update query param
   useEffect(() => {
+    if (initialLoadStartedRef.current) return;
+    initialLoadStartedRef.current = true;
     if (window.location.search.includes('updated=')) {
       window.history.replaceState(null, '', window.location.pathname);
       notify('Обновление программы успешно установлено');
     }
     refreshState().then((initial) => {
       if (initial?.settings.autoCheckUpdates) handleCheckUpdate(true);
-      if (initial?.settings.autoCheckAppUpdates) handleCheckAppUpdate(true);
+      if (initial) {
+        settingsRef.current = initial.settings;
+        handleCheckAppUpdate(true, initial.settings.autoUpdateApp);
+      }
     });
   }, [refreshState, handleCheckUpdate, handleCheckAppUpdate, notify]);
+
+  useEffect(() => { settingsRef.current = state?.settings || null; }, [state?.settings]);
+
+  useEffect(() => {
+    const consume = () => void api.consumeNavigation().then(({ tab: requested }) => {
+      if (requested && Object.prototype.hasOwnProperty.call(TAB_LABELS, requested)) setTab(requested as NavTab);
+    }).catch(() => {});
+    consume();
+    window.addEventListener('focus', consume);
+    return () => window.removeEventListener('focus', consume);
+  }, []);
 
   // Live SSE subscription to /api/events for instant UI updates when files in zapret/ or tray actions change state
   useEffect(() => {
@@ -268,7 +301,7 @@ export const App: React.FC = () => {
         const next = await api.startRunner(state.settings.selectedStrategy);
         setState(next);
         setNowMs(Date.now());
-        notify(`Стратегия "${state.settings.selectedStrategy.replace(/\.bat$/i, '')}" запущена`);
+        notify(`Стратегия "${formatStrategyDisplayName(state.settings.selectedStrategy, state.settings.shortStrategyNames)}" запущена`);
       }
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), true);
@@ -285,7 +318,7 @@ export const App: React.FC = () => {
         const next = await api.startRunner(fileName);
         setState(next);
         setNowMs(Date.now());
-        notify(`Запущена стратегия "${fileName.replace(/\.bat$/i, '')}"`);
+        notify(`Запущена стратегия "${formatStrategyDisplayName(fileName, state.settings.shortStrategyNames)}"`);
       } else {
         const next = await api.updateSettings({ selectedStrategy: fileName });
         setState(next);
@@ -563,7 +596,7 @@ export const App: React.FC = () => {
           </div>
           <div className="brand-meta">
             <div className="brand-title">Zapret Control</div>
-            <div className="brand-sub">v{state.zapretInfo.localVersion}</div>
+            <div className="brand-sub">v{state.appVersion}</div>
           </div>
         </div>
 
@@ -639,8 +672,8 @@ export const App: React.FC = () => {
             }}
           >
             {state.runtime.running && state.runtime.activeStrategy
-              ? `${state.runtime.activeStrategy.replace(/\.bat$/i, '')} / ${formatDuration(state.runtime.startedAt, nowMs)}`
-              : state.settings.selectedStrategy.replace(/\.bat$/i, '')}
+              ? `${formatStrategyDisplayName(state.runtime.activeStrategy, state.settings.shortStrategyNames)} / ${formatDuration(state.runtime.startedAt, nowMs)}`
+              : formatStrategyDisplayName(state.settings.selectedStrategy, state.settings.shortStrategyNames)}
           </div>
           <div
             style={{

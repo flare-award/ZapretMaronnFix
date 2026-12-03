@@ -51,6 +51,7 @@ export interface CreateProfilePayload {
 
 export const api = {
   getState: () => request<FullAppState>('/api/state'),
+  consumeNavigation: () => request<{ tab: string | null }>('/api/navigation/consume', { method: 'POST' }),
 
   startRunner: (strategy?: string) =>
     request<FullAppState>('/api/runner/start', {

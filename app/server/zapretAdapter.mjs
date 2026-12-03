@@ -84,10 +84,12 @@ const DEFAULT_SETTINGS = {
   autoRestartOnFilterChange: true,
   autoRestartOnCrash: true,
   autoCheckUpdates: true,
-  autoCheckAppUpdates: true,
+  autoUpdateApp: false,
   showWinwsConsole: false,
   showBestStrategyCards: true,
   connectLayout: 'split',
+  shortStrategyNames: false,
+  strategySortMode: 'name',
   theme: 'dark',
   density: 'standard',
   accent: 'blue',
@@ -97,7 +99,12 @@ const DEFAULT_SETTINGS = {
   onboardingCompleted: false,
   trackStrategyHistory: false,
   eventLogEnabled: true,
-  efficientBackgroundMode: true,
+  efficientBackgroundMode: false,
+  nativeNotificationsEnabled: true,
+  notifyTestCompleted: true,
+  notifyAppUpdates: true,
+  notifyZapretUpdates: true,
+  youtubeWsMode: 'ws-disorder',
   testHistoryLimit: 20,
   eventLogLimit: 200,
   hostsBackupLimit: 5,
@@ -271,13 +278,21 @@ export function loadSettings() {
       merged.autoRestartOnCrash = merged.autoRestartOnCrash !== false;
       if (!['dark', 'light', 'system'].includes(merged.theme)) merged.theme = 'dark';
       if (!['compact', 'standard', 'comfortable'].includes(merged.density)) merged.density = 'standard';
+      if (!['best', 'latency', 'name'].includes(merged.strategySortMode)) merged.strategySortMode = 'name';
+      if (!['disabled', 'ws-fake', 'ws-disorder', 'ws-disorder2'].includes(merged.youtubeWsMode)) merged.youtubeWsMode = 'ws-disorder';
       if (!['blue', 'violet', 'green', 'orange', 'red', 'yellow', 'pink', 'cyan'].includes(merged.accent)) merged.accent = 'blue';
       if (!['winws', 'winws2'].includes(merged.packetEngine)) merged.packetEngine = 'winws2';
       merged.engineUpgradePromptSeen = merged.engineUpgradePromptSeen === true;
       merged.onboardingCompleted = merged.onboardingCompleted === true;
       merged.trackStrategyHistory = merged.trackStrategyHistory === true;
       merged.eventLogEnabled = merged.eventLogEnabled !== false;
-      merged.efficientBackgroundMode = merged.efficientBackgroundMode !== false;
+      merged.efficientBackgroundMode = merged.efficientBackgroundMode === true;
+      merged.autoUpdateApp = merged.autoUpdateApp === true;
+      merged.shortStrategyNames = merged.shortStrategyNames === true;
+      merged.nativeNotificationsEnabled = merged.nativeNotificationsEnabled !== false;
+      merged.notifyTestCompleted = merged.notifyTestCompleted !== false;
+      merged.notifyAppUpdates = merged.notifyAppUpdates !== false;
+      merged.notifyZapretUpdates = merged.notifyZapretUpdates !== false;
       for (const [key, fallback] of [['testHistoryLimit', 20], ['eventLogLimit', 200], ['hostsBackupLimit', 5]]) {
         const value = Number(merged[key]);
         merged[key] = Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
@@ -998,7 +1013,8 @@ function summarizeStrategyEngine(rawBat) {
 
 export function parseBatWinwsArgs(zapretDir, batFileName, engineOverride = null) {
   const safeName = path.basename(batFileName);
-  const engine = engineOverride || loadSettings().packetEngine || 'winws2';
+  const currentSettings = loadSettings();
+  const engine = engineOverride || currentSettings.packetEngine || 'winws2';
   const regularPath = path.join(zapretDir, safeName);
   const legacyPath = path.join(zapretDir, 'legacy', safeName);
   let batPath = regularPath;
@@ -1069,6 +1085,37 @@ export function parseBatWinwsArgs(zapretDir, batFileName, engineOverride = null)
   for (const tok of rawTokens) {
     if (tok === '^') continue;
     args.push(tok.replace(/"/g, ''));
+  }
+
+  const youtubeWsMode = currentSettings.youtubeWsMode || 'ws-disorder';
+  if (executableName === 'winws2.exe' && youtubeWsMode !== 'disabled' && !args.some((arg) => arg.includes('wssize_compensate') || arg.includes('--name=GooglevideoWS'))) {
+    const actions = {
+      'ws-fake': ['--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5', '--lua-desync=multidisorder:pos=1,midsld:ip_id=zero'],
+      'ws-disorder': ['--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero'],
+      'ws-disorder2': ['--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero'],
+    }[youtubeWsMode] || [];
+    const luaDir = path.join(zapretDir, 'lua');
+    args.push(
+      '--wf-tcp-empty=1',
+      '--ipcache-hostname=1',
+      `--lua-init=@${path.join(luaDir, 'wssize-compensate.lua')}`,
+      `--lua-init=@${path.join(luaDir, 'wssize-retry.lua')}`
+    );
+    if (youtubeWsMode === 'ws-fake') args.push('--blob=gz:0x00000000');
+    args.push(
+      '--name=GooglevideoWS',
+      '--filter-tcp=443',
+      '--hostlist-domains=googlevideo.com',
+      '--payload=all',
+      '--in-range=-s1',
+      '--lua-desync=wssize_first_retry',
+      '--lua-desync=wssize_compensate',
+      '--in-range=x',
+      '--lua-desync=wssize:wsize=1:scale=1',
+      '--payload=tls_client_hello',
+      ...actions,
+      '--new'
+    );
   }
   return {
     executableName,
@@ -3038,14 +3085,19 @@ export function importFullConfig(zapretDir, bundle) {
       'autoRestartOnFilterChange',
       'autoRestartOnCrash',
       'autoCheckUpdates',
-      'autoCheckAppUpdates',
+      'autoUpdateApp',
       'showWinwsConsole',
       'showBestStrategyCards',
+      'shortStrategyNames',
       'onboardingCompleted',
       'engineUpgradePromptSeen',
       'trackStrategyHistory',
       'eventLogEnabled',
       'efficientBackgroundMode',
+      'nativeNotificationsEnabled',
+      'notifyTestCompleted',
+      'notifyAppUpdates',
+      'notifyZapretUpdates',
       'developerMode',
     ];
     for (const k of boolKeys) {
@@ -3060,6 +3112,8 @@ export function importFullConfig(zapretDir, bundle) {
     if (['compact', 'standard', 'comfortable'].includes(bundle.settings.density)) {
       allowedPatch.density = bundle.settings.density;
     }
+    if (['best', 'latency', 'name'].includes(bundle.settings.strategySortMode)) allowedPatch.strategySortMode = bundle.settings.strategySortMode;
+    if (['disabled', 'ws-fake', 'ws-disorder', 'ws-disorder2'].includes(bundle.settings.youtubeWsMode)) allowedPatch.youtubeWsMode = bundle.settings.youtubeWsMode;
     if (['winws', 'winws2'].includes(bundle.settings.packetEngine)) {
       allowedPatch.packetEngine = bundle.settings.packetEngine;
     }

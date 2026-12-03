@@ -2,6 +2,8 @@ export type GameFilterMode = 'disabled' | 'all' | 'tcp' | 'udp';
 export type IpsetFilterMode = 'none' | 'loaded' | 'any';
 export type TargetCategory = string;
 export type ConnectLayoutMode = 'split' | 'stacked';
+export type StrategySortMode = 'best' | 'latency' | 'name';
+export type YoutubeWsMode = 'disabled' | 'ws-fake' | 'ws-disorder' | 'ws-disorder2';
 
 export interface AppSettings {
   zapretDir: string;
@@ -15,10 +17,12 @@ export interface AppSettings {
   autoRestartOnFilterChange: boolean;
   autoRestartOnCrash: boolean;
   autoCheckUpdates: boolean;
-  autoCheckAppUpdates: boolean;
+  autoUpdateApp: boolean;
   showWinwsConsole: boolean;
   showBestStrategyCards: boolean;
   connectLayout: ConnectLayoutMode;
+  shortStrategyNames: boolean;
+  strategySortMode: StrategySortMode;
   theme: 'dark' | 'light' | 'system';
   density: 'compact' | 'standard' | 'comfortable';
   accent: 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'yellow' | 'pink' | 'cyan';
@@ -29,6 +33,11 @@ export interface AppSettings {
   trackStrategyHistory: boolean;
   eventLogEnabled: boolean;
   efficientBackgroundMode: boolean;
+  nativeNotificationsEnabled: boolean;
+  notifyTestCompleted: boolean;
+  notifyAppUpdates: boolean;
+  notifyZapretUpdates: boolean;
+  youtubeWsMode: YoutubeWsMode;
   testHistoryLimit: number;
   eventLogLimit: number;
   hostsBackupLimit: number;
@@ -287,6 +296,7 @@ export interface FullAppState {
     os: string;
     arch: string;
   };
+  appVersion: string;
   settings: AppSettings;
   runtime: RuntimeState;
   zapretInfo: ZapretInfo;

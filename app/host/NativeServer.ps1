@@ -27,6 +27,8 @@ function Get-AppSettings {
         activeProfileId = "default"
         showBestStrategyCards = $true
         connectLayout = "split"
+        shortStrategyNames = $false
+        strategySortMode = "name"
         theme = "dark"
         density = "standard"
         accent = "blue"
@@ -34,9 +36,14 @@ function Get-AppSettings {
         engineUpgradePromptSeen = $true
         skippedZapretVersion = $null
         onboardingCompleted = (Test-Path $SettingsFile)
-        trackStrategyHistory = $true
+        trackStrategyHistory = $false
         eventLogEnabled = $true
-        efficientBackgroundMode = $true
+        efficientBackgroundMode = $false
+        nativeNotificationsEnabled = $true
+        notifyTestCompleted = $true
+        notifyAppUpdates = $true
+        notifyZapretUpdates = $true
+        youtubeWsMode = "ws-disorder"
         testHistoryLimit = 20
         eventLogLimit = 200
         hostsBackupLimit = 5
@@ -47,6 +54,7 @@ function Get-AppSettings {
         minimizeToTrayOnClose = $true
         autoRestartOnFilterChange = $true
         autoCheckUpdates = $true
+        autoUpdateApp = $false
         showWinwsConsole = $false
     }
     if (Test-Path $SettingsFile) {
@@ -1291,7 +1299,9 @@ Remove-Item -LiteralPath `$MyInvocation.MyCommand.Path -Force -ErrorAction Silen
 
             $profilesArr = @(Get-ProfilesList $st)
             $runningNow = ($null -ne $script:ActiveWinws -and -not $script:ActiveWinws.HasExited)
+            $appVersion = try { (Get-Content (Join-Path $RepoRoot "app\package.json") -Raw | ConvertFrom-Json).version } catch { "неизвестно" }
             $statePayload = @{
+                appVersion = $appVersion
                 platform = @{ os = "win32"; arch = "x64" }
                 settings = $st
                 profiles = $profilesArr

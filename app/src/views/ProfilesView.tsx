@@ -48,9 +48,13 @@ const IPSET_MODE_LABELS: Record<IpsetFilterMode, string> = {
 const MAX_PROFILE_NAME_LENGTH = 28;
 const MAX_PROFILE_DESC_LENGTH = 90;
 
-function formatStrategyName(fileName: string): string {
-  return fileName.replace(/\.bat$/i, '');
+function formatStrategyName(fileName: string, shortened: boolean): string {
+  const base = fileName.replace(/\.bat$/i, '');
+  if (!shortened) return base;
+  if (/^general$/i.test(base)) return 'Базовая';
+  return base.replace(/^general\s*/i, '').replace(/[()]/g, '').trim() || base;
 }
+
 
 function getProfileTitleSizeClass(title: string): string {
   const len = title.trim().length;
@@ -171,7 +175,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
       <div className="profiles-grid">
         {profiles.map((prof) => {
           const isActive = prof.id === activeProfileId;
-          const stratText = formatStrategyName(prof.strategy);
+          const stratText = formatStrategyName(prof.strategy, state.settings.shortStrategyNames);
 
           return (
             <div

@@ -30,8 +30,9 @@ export function stripBatExtension(fileName: string): string {
   return fileName.replace(/\.bat$/i, '');
 }
 
-export function formatTestStrategyName(fileName: string): string {
+export function formatTestStrategyName(fileName: string, shortened = true): string {
   const base = stripBatExtension(fileName).trim();
+  if (!shortened) return base;
   if (/^general$/i.test(base)) {
     return 'Базовая';
   }
@@ -41,6 +42,10 @@ export function formatTestStrategyName(fileName: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned || base;
+}
+
+export function formatStrategyDisplayName(fileName: string, shortened = false): string {
+  return shortened ? formatTestStrategyName(fileName, true) : stripBatExtension(fileName);
 }
 
 export function formatDuration(startedAt: number | null, nowMs: number): string {

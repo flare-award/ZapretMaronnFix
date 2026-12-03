@@ -313,7 +313,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
       const isDiff = scoreA !== scoreB;
       return {
         fileName: fn,
-        label: formatTestStrategyName(fn),
+        label: formatTestStrategyName(fn, settings.shortStrategyNames),
         scoreA,
         scoreB,
         pingA,
@@ -492,7 +492,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
             >
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {testJob.phaseLabel ? `${testJob.phaseLabel} - ` : 'Проверка: '}
-                {testJob.currentStrategy ? formatTestStrategyName(testJob.currentStrategy) : 'запуск...'}
+                {testJob.currentStrategy ? formatTestStrategyName(testJob.currentStrategy, settings.shortStrategyNames) : 'запуск...'}
               </span>
               <span className="mono" style={{ flexShrink: 0 }}>{testJob.progressPct}%</span>
             </div>
@@ -526,7 +526,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
               </div>
 
               <div className="leader-strat-name">
-                {card.winner ? formatTestStrategyName(card.winner.strategy.fileName) : 'Нет данных'}
+                {card.winner ? formatTestStrategyName(card.winner.strategy.fileName, settings.shortStrategyNames) : 'Нет данных'}
               </div>
 
               <div className="leader-meta">
@@ -615,7 +615,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
             const isExpanded = expandedRow === s.fileName;
             const isSelected = settings.selectedStrategy === s.fileName;
             const isRunningThis = runtime.running && runtime.activeStrategy === s.fileName;
-            const cleanTestName = formatTestStrategyName(s.fileName);
+            const cleanTestName = formatTestStrategyName(s.fileName, settings.shortStrategyNames);
 
             const filteredTargets = m
               ? goalFilter === 'all'
@@ -824,7 +824,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
                     value={compareStratA}
                     options={(activeReport?.strategies || []).map((s) => ({
                       value: s.fileName,
-                      label: `${formatTestStrategyName(s.fileName)} (${s.overallScore}%)`,
+                      label: `${formatTestStrategyName(s.fileName, settings.shortStrategyNames)} (${s.overallScore}%)`,
                     }))}
                     onChange={setCompareStratA}
                   />
@@ -833,7 +833,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
                     value={compareStratB}
                     options={(activeReport?.strategies || []).map((s) => ({
                       value: s.fileName,
-                      label: `${formatTestStrategyName(s.fileName)} (${s.overallScore}%)`,
+                      label: `${formatTestStrategyName(s.fileName, settings.shortStrategyNames)} (${s.overallScore}%)`,
                     }))}
                     onChange={setCompareStratB}
                   />
@@ -843,7 +843,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
                   <div className="compare-summary-grid">
                     <div className="compare-summary-box">
                       <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {stratMetricsA ? formatTestStrategyName(stratMetricsA.fileName) : '--'}
+                        {stratMetricsA ? formatTestStrategyName(stratMetricsA.fileName, settings.shortStrategyNames) : '--'}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                         {stratMetricsA && (
@@ -859,7 +859,7 @@ export const TestsView: React.FC<TestsViewProps> = ({
 
                     <div className="compare-summary-box">
                       <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {stratMetricsB ? formatTestStrategyName(stratMetricsB.fileName) : '--'}
+                        {stratMetricsB ? formatTestStrategyName(stratMetricsB.fileName, settings.shortStrategyNames) : '--'}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                         {stratMetricsB && (
