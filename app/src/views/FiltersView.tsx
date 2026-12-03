@@ -46,7 +46,7 @@ export const FiltersView: React.FC<FiltersViewProps> = ({
   const portsDirty = tcpRange.trim() !== gameFilter.tcpRange || udpRange.trim() !== gameFilter.udpRange;
 
   return (
-    <div className="content-container">
+    <div className="content-container filters-page">
       {/* Game Filter Card */}
       <div className="m3-card">
         <div

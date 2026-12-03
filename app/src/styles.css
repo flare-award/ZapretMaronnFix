@@ -2764,17 +2764,23 @@ pre,
 .brand-mark { display: grid; place-items: center; padding: 0; line-height: 0; box-sizing: border-box; }
 .brand-mark > svg { display: block; margin: 0; }
 
-/* Settings and Tools use even tile/glyph dimensions so neither the tile centre nor
+/* Content tiles use even tile/glyph dimensions so neither the tile centre nor
    Lucide's 2px strokes land on mismatched half-pixels at any density. Absolute
    50% positioning also makes centring independent of line boxes and flex layout. */
 .settings-page .brand-mark,
-.tools-page .brand-mark {
+.tools-page .brand-mark,
+.filters-page .brand-mark,
+.about-hero .brand-mark,
+.about-update-card .brand-mark {
   position: relative;
   width: 34px;
   height: 34px;
 }
 .settings-page .brand-mark > svg,
-.tools-page .brand-mark > svg {
+.tools-page .brand-mark > svg,
+.filters-page .brand-mark > svg,
+.about-hero .brand-mark > svg,
+.about-update-card .brand-mark > svg {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -2785,12 +2791,18 @@ pre,
   shape-rendering: geometricPrecision;
 }
 :root[data-density='compact'] .settings-page .brand-mark,
-:root[data-density='compact'] .tools-page .brand-mark {
+:root[data-density='compact'] .tools-page .brand-mark,
+:root[data-density='compact'] .filters-page .brand-mark,
+:root[data-density='compact'] .about-hero .brand-mark,
+:root[data-density='compact'] .about-update-card .brand-mark {
   width: 32px;
   height: 32px;
 }
 :root[data-density='comfortable'] .settings-page .brand-mark,
-:root[data-density='comfortable'] .tools-page .brand-mark {
+:root[data-density='comfortable'] .tools-page .brand-mark,
+:root[data-density='comfortable'] .filters-page .brand-mark,
+:root[data-density='comfortable'] .about-hero .brand-mark,
+:root[data-density='comfortable'] .about-update-card .brand-mark {
   width: 38px;
   height: 38px;
 }

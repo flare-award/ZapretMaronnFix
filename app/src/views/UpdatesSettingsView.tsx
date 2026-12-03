@@ -408,7 +408,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
             <div className="about-actions below-changelog">
               {updateInfo?.updateAvailable && <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}><CheckCircle2 size={14} />Пропустить обновление</button>}
-              <button type="button" className="btn btn-primary" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}><Download size={14} />{downloadingZapretZip ? 'Загрузка...' : 'Обновить'}</button>
+              {updateInfo?.updateAvailable && <button type="button" className="btn btn-primary" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}><Download size={14} />{downloadingZapretZip ? 'Загрузка...' : 'Обновить'}</button>}
               <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}><RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />{checkingUpdate ? 'Проверка...' : 'Проверить'}</button>
               {state.rollbackInfo?.available && <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}><RotateCcw size={14} />Откатить обновление</button>}
               <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}><ExternalLink size={14} />Релизы</button>
