@@ -386,7 +386,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                   {appUpdateInfo?.updateAvailable ? <ArrowUpCircle size={19} /> : <Info size={18} />}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control 1.2.1</div>
+                  <div style={{ fontSize: 16, fontWeight: 650 }}>Zapret Control 1.2.2</div>
                   <div className="about-status-line">
                     {appUpdateInfo
                       ? appUpdateInfo.updateAvailable
