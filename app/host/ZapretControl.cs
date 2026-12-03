@@ -16,7 +16,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Zapret Control")]
 [assembly: AssemblyDescription("Desktop Controller for Zapret")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
 
 namespace ZapretControlHost
 {

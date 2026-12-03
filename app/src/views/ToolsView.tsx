@@ -172,7 +172,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
   };
 
   return (
-    <div className="content-container">
+    <div className="content-container tools-page">
       {/* 1. Site Availability & Bypass List Diagnostic (#5) */}
       <div className="m3-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>

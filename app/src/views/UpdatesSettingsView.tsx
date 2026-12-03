@@ -366,7 +366,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   };
 
   return (
-    <div className="content-container">
+    <div className={`content-container ${mode === 'settings' ? 'settings-page' : 'about-page'}`}>
       {mode === 'about' && (
         <>
           <div className="m3-card about-hero">

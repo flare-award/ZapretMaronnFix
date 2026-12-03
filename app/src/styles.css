@@ -2760,9 +2760,40 @@ pre,
 .topbar-settings-search .m3-input { width: 100%; height: 40px; border-radius: 14px; background: var(--m3-surface-container); font-size: 13.5px; }
 .topbar-search-spacer { min-width: 0; }
 
-/* Keep every Lucide glyph optically and geometrically centered in its tile. */
+/* Keep every Lucide glyph geometrically centered in its tile. */
 .brand-mark { display: grid; place-items: center; padding: 0; line-height: 0; box-sizing: border-box; }
-.brand-mark > svg { display: block; margin: 0; position: static; transform: none; }
+.brand-mark > svg { display: block; margin: 0; }
+
+/* Settings and Tools use even tile/glyph dimensions so neither the tile centre nor
+   Lucide's 2px strokes land on mismatched half-pixels at any density. Absolute
+   50% positioning also makes centring independent of line boxes and flex layout. */
+.settings-page .brand-mark,
+.tools-page .brand-mark {
+  position: relative;
+  width: 34px;
+  height: 34px;
+}
+.settings-page .brand-mark > svg,
+.tools-page .brand-mark > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  shape-rendering: geometricPrecision;
+}
+:root[data-density='compact'] .settings-page .brand-mark,
+:root[data-density='compact'] .tools-page .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+:root[data-density='comfortable'] .settings-page .brand-mark,
+:root[data-density='comfortable'] .tools-page .brand-mark {
+  width: 38px;
+  height: 38px;
+}
 
 @media (max-width: 860px) {
   .topbar.topbar-with-search { grid-template-columns: auto minmax(260px, 1fr); }
