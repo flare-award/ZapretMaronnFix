@@ -66,7 +66,6 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   const [downloadingZapretZip, setDownloadingZapretZip] = useState<boolean>(false);
   const [installingAppUpdate, setInstallingAppUpdate] = useState<boolean>(false);
   const [installPhaseText, setInstallPhaseText] = useState<string>('');
-  const zipInputRef = useRef<HTMLInputElement | null>(null);
   const configImportRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -148,39 +147,6 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
     setInstallPhaseText('Подготовка обновления...');
     try {
       const res = await api.installAppUpdate();
-      if (res.restarting) {
-        setInstallPhaseText('Перезапуск программы...');
-        waitForRestartAndReload(prevBootId, prevSha);
-      } else {
-        setInstallPhaseText('Перезагрузка интерфейса...');
-        setTimeout(() => {
-          window.location.replace(`${window.location.pathname}?updated=${Date.now()}`);
-        }, 450);
-      }
-    } catch (err) {
-      setInstallingAppUpdate(false);
-      onNotify(err instanceof Error ? err.message : String(err), true);
-    }
-  };
-
-  const handleZipFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    const prevBootId = state.serverBootId;
-    const prevSha = state.appUpdateState?.installedSha || null;
-    setInstallingAppUpdate(true);
-    setInstallPhaseText(`Чтение архива ${file.name}...`);
-    try {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Не удалось прочитать выбранный ZIP-файл'));
-        reader.readAsDataURL(file);
-      });
-
-      const res = await api.installAppUpdate(base64);
       if (res.restarting) {
         setInstallPhaseText('Перезапуск программы...');
         waitForRestartAndReload(prevBootId, prevSha);
@@ -401,18 +367,13 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
               {appUpdateInfo?.updateAvailable && (
                 <button type="button" className="btn btn-primary" disabled={installingAppUpdate || checkingAppUpdate} onClick={handleInstallFromGitHub}><Download size={14} />Обновить</button>
               )}
-              <button type="button" className={appUpdateInfo?.updateAvailable ? 'btn btn-surface' : 'btn btn-tonal'} disabled={installingAppUpdate} onClick={onCheckAppUpdate}><RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />{checkingAppUpdate ? 'Проверка...' : 'Проверить'}</button>
+              <button type="button" className="btn btn-tonal" disabled={installingAppUpdate || checkingAppUpdate} onClick={onCheckAppUpdate}><RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />{checkingAppUpdate ? 'Проверка...' : 'Проверить'}</button>
               {state.rollbackInfo?.available && (
                 <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
                   <RotateCcw size={14} />
                   Откатить обновление
                 </button>
               )}
-              <input ref={zipInputRef} type="file" accept=".zip,application/zip" style={{ display: 'none' }} onChange={handleZipFileSelected} />
-              <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={() => zipInputRef.current?.click()}>
-                <Archive size={14} />
-                Обновить из ZIP
-              </button>
               <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/flare-award/ZapretMaronnFix/releases')}>
                 <ExternalLink size={14} />
                 Релизы
@@ -447,9 +408,10 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
             <div className="about-actions below-changelog">
               {updateInfo?.updateAvailable && <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}><CheckCircle2 size={14} />Пропустить обновление</button>}
-              <button type="button" className="btn btn-tonal" onClick={onCheckUpdate}><RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />{checkingUpdate ? 'Проверка...' : 'Проверить'}</button>
-              <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}><ExternalLink size={14} />Релизы Zapret</button>
-              <button type="button" className="btn btn-tonal" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}><Download size={14} />{downloadingZapretZip ? 'Загрузка...' : 'Скачать Zapret'}</button>
+              <button type="button" className="btn btn-primary" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}><Download size={14} />{downloadingZapretZip ? 'Загрузка...' : 'Обновить'}</button>
+              <button type="button" className="btn btn-tonal" disabled={checkingUpdate} onClick={onCheckUpdate}><RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />{checkingUpdate ? 'Проверка...' : 'Проверить'}</button>
+              {state.rollbackInfo?.available && <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}><RotateCcw size={14} />Откатить обновление</button>}
+              <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}><ExternalLink size={14} />Релизы</button>
             </div>
           </div>
         </>
