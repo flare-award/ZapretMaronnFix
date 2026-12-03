@@ -11,10 +11,10 @@ import {
   Plus,
   PackageCheck,
   ScrollText,
-  ChevronDown,
-  ChevronUp,
+  X,
 } from 'lucide-react';
 import { api } from '../api';
+import { ModalBackdrop } from '../components/ModalBackdrop';
 import type {
   DiagnosticCheck,
   FullAppState,
@@ -150,11 +150,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
     finally { setEventsLoading(false); }
   };
 
-  const handleToggleEvents = async () => {
-    if (eventsOpen) {
-      setEventsOpen(false);
-      return;
-    }
+  const handleOpenEvents = async () => {
     setEventsOpen(true);
     if (events === null) await handleLoadEvents();
   };
@@ -380,21 +376,13 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
           </div>
         </div>
 
-        <div className={`m3-card-compact tool-action-card event-log-card ${eventsOpen ? 'open' : ''}`}>
+        <div className="m3-card-compact tool-action-card event-log-card">
           <div className="tool-action-head">
             <div className="brand-mark"><ScrollText size={18} /></div>
             <div className="tool-action-copy"><div className="tool-action-title">Журнал событий</div><div className="tool-action-desc">Последние важные действия программы</div></div>
           </div>
-          {eventsOpen && (
-            <div className="event-log-list">
-              {eventsLoading && events === null ? <div className="event-log-empty">Загрузка событий...</div> : !events || events.length === 0 ? <div className="event-log-empty">Событий пока нет</div> : events.slice(0, 30).map((event, index) => (
-                <div className="event-log-item" key={`${event.at}-${index}`}><time>{new Date(event.at).toLocaleString('ru-RU')}</time><span>{event.message}</span></div>
-              ))}
-            </div>
-          )}
           <div className="tool-action-buttons">
-            {eventsOpen && <button type="button" className="btn btn-surface" disabled={eventsLoading} onClick={handleLoadEvents}><RefreshCw size={14} className={eventsLoading ? 'spin-icon' : ''} />Обновить</button>}
-            <button type="button" className="btn btn-tonal" onClick={handleToggleEvents} aria-expanded={eventsOpen}>{eventsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}{eventsOpen ? 'Свернуть' : 'Открыть'}</button>
+            <button type="button" className="btn btn-tonal" onClick={() => void handleOpenEvents()} aria-haspopup="dialog"><ScrollText size={14} />Открыть журнал</button>
           </div>
         </div>
       </div>
@@ -457,6 +445,29 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
           ))}
         </div>
       </div>
+
+      {eventsOpen && (
+        <ModalBackdrop onClose={() => setEventsOpen(false)}>
+          <div className="modal-panel event-log-modal" role="dialog" aria-modal="true" aria-labelledby="event-log-modal-title">
+            <div className="event-log-modal-head">
+              <div className="tool-action-head">
+                <div className="brand-mark"><ScrollText size={18} /></div>
+                <div className="tool-action-copy"><div id="event-log-modal-title" className="tool-action-title">Журнал событий</div><div className="tool-action-desc">Последние важные действия программы</div></div>
+              </div>
+              <button type="button" className="btn-icon" aria-label="Закрыть журнал" onClick={() => setEventsOpen(false)}><X size={17} /></button>
+            </div>
+            <div className="event-log-list event-log-modal-list">
+              {eventsLoading && events === null ? <div className="event-log-empty">Загрузка событий...</div> : !events || events.length === 0 ? <div className="event-log-empty">Событий пока нет</div> : events.slice(0, 30).map((event, index) => (
+                <div className="event-log-item" key={`${event.at}-${index}`}><time>{new Date(event.at).toLocaleString('ru-RU')}</time><span>{event.message}</span></div>
+              ))}
+            </div>
+            <div className="event-log-modal-actions">
+              <button type="button" className="btn btn-tonal" disabled={eventsLoading} onClick={handleLoadEvents}><RefreshCw size={14} className={eventsLoading ? 'spin-icon' : ''} />{eventsLoading ? 'Обновление...' : 'Обновить'}</button>
+              <button type="button" className="btn btn-surface" onClick={() => setEventsOpen(false)}>Закрыть</button>
+            </div>
+          </div>
+        </ModalBackdrop>
+      )}
     </div>
   );
 };
