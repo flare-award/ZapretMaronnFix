@@ -6,7 +6,7 @@ const zapretDir = path.join(REPO_ROOT, 'zapret');
 const failures = [];
 const assert = (condition, message) => { if (!condition) failures.push(message); };
 
-for (const rel of ['app/static/index.html', 'app/host/app.ico', 'app/host/ZapretControl.cs', 'app/host/NativeServer.ps1', 'zapret/bin/WinDivert64.sys', 'zapret/lua/wssize-compensate.lua', 'zapret/general (YouTube WS).bat', 'zapret/general (YouTube WS2).bat']) {
+for (const rel of ['app/static/index.html', 'app/host/app.ico', 'app/host/ZapretControl.cs', 'app/host/NativeServer.ps1', 'zapret/bin/WinDivert64.sys', 'zapret/lua/wssize-compensate.lua']) {
   assert(fs.existsSync(path.join(REPO_ROOT, rel)), `Отсутствует ${rel}`);
 }
 

@@ -79,6 +79,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const [name, setName] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [exportSelection, setExportSelection] = useState(false);
+  const [selectedExportIds, setSelectedExportIds] = useState<Set<string>>(() => new Set());
   const [draggingFile, setDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -139,26 +140,53 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     }
   };
 
-  const exportProfile = (prof: UserProfile) => {
-    const payload = JSON.stringify({ format: 'zapret-control-profile', version: 1, profile: { ...prof, active: false } }, null, 2);
+  const toggleExportProfile = (profileId: string) => {
+    setSelectedExportIds((current) => {
+      const next = new Set(current);
+      if (next.has(profileId)) next.delete(profileId); else next.add(profileId);
+      return next;
+    });
+  };
+
+  const closeExportSelection = () => {
+    setExportSelection(false);
+    setSelectedExportIds(new Set());
+  };
+
+  const exportSelectedProfiles = () => {
+    const selected = profiles.filter((prof) => selectedExportIds.has(prof.id));
+    if (selected.length === 0) return;
+    const payload = JSON.stringify({ format: 'zapret-control-profiles', version: 2, profiles: selected.map((prof) => ({ ...prof, active: false })) }, null, 2);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-    link.download = `${prof.name.replace(/[\/:*?"<>|]+/g, '_') || 'profile'}.zapret-profile.json`;
+    link.download = selected.length === 1
+      ? `${selected[0].name.replace(/[\/:*?"<>|]+/g, '_') || 'profile'}.zapret-profile.json`
+      : `zapret-control-profiles-${selected.length}.json`;
     link.click();
     URL.revokeObjectURL(link.href);
-    setExportSelection(false);
-    onNotify(`Профиль «${prof.name}» экспортирован`);
+    closeExportSelection();
+    onNotify(`Экспортировано профилей: ${selected.length}`);
   };
 
   const importProfile = async (file: File) => {
     try {
       const parsed = JSON.parse(await file.text());
-      if (parsed?.format !== 'zapret-control-profile' || parsed?.version !== 1 || !parsed?.profile?.name || !parsed.profile?.strategy) throw new Error('Файл не является профилем Zapret Control');
-      const prof = parsed.profile as UserProfile;
-      const ok = await onCreateProfile({ name: prof.name, description: prof.description || '', strategy: prof.strategy, gameFilterMode: prof.gameFilterMode, gameFilterTcp: prof.gameFilterTcp, gameFilterUdp: prof.gameFilterUdp, ipsetMode: prof.ipsetMode, discordFakeBin: prof.discordFakeBin, gameFakeBin: prof.gameFakeBin, activateNow: false });
-      if (!ok) throw new Error('Не удалось сохранить импортированный профиль');
-      onNotify(`Профиль «${prof.name}» импортирован`);
-    } catch (error) { onNotify(error instanceof Error ? error.message : 'Не удалось импортировать профиль', true); }
+      const importedProfiles: UserProfile[] = parsed?.format === 'zapret-control-profiles' && parsed?.version === 2 && Array.isArray(parsed.profiles)
+        ? parsed.profiles
+        : parsed?.format === 'zapret-control-profile' && parsed?.version === 1 && parsed.profile
+          ? [parsed.profile]
+          : [];
+      if (importedProfiles.length === 0 || importedProfiles.some((prof) => !prof?.name || !prof?.strategy)) {
+        throw new Error('Файл не является набором профилей Zapret Control');
+      }
+      let importedCount = 0;
+      for (const prof of importedProfiles) {
+        const ok = await onCreateProfile({ name: prof.name, description: prof.description || '', strategy: prof.strategy, gameFilterMode: prof.gameFilterMode, gameFilterTcp: prof.gameFilterTcp, gameFilterUdp: prof.gameFilterUdp, ipsetMode: prof.ipsetMode, discordFakeBin: prof.discordFakeBin, gameFakeBin: prof.gameFakeBin, activateNow: false });
+        if (!ok) throw new Error(`Не удалось импортировать профиль «${prof.name}»`);
+        importedCount += 1;
+      }
+      onNotify(`Импортировано профилей: ${importedCount}`);
+    } catch (error) { onNotify(error instanceof Error ? error.message : 'Не удалось импортировать профили', true); }
     finally { if (fileInputRef.current) fileInputRef.current.value = ''; }
   };
 
@@ -168,13 +196,23 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     <div className={`content-container profiles-page ${draggingFile ? 'profiles-page--drop' : ''}`} onDragEnter={(event) => { event.preventDefault(); setDraggingFile(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFile(false); }} onDrop={handleDrop}>
       <input ref={fileInputRef} type="file" accept=".json,application/json" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void importProfile(file); }} />
       <div className="profiles-toolbar">
-        <button type="button" className="btn btn-surface btn-compact" onClick={() => fileInputRef.current?.click()}><Upload size={15} />Импорт</button>
-        <button type="button" className="btn btn-surface btn-compact" disabled={profiles.length === 0} onClick={() => setExportSelection((value) => !value)}><Download size={15} />Экспорт</button>
+        {exportSelection ? (
+          <>
+            <span className="profile-export-count">Выбрано: {selectedExportIds.size}</span>
+            <button type="button" className="btn btn-surface btn-compact" onClick={closeExportSelection}>Отмена</button>
+            <button type="button" className="btn btn-primary btn-compact" disabled={selectedExportIds.size === 0} onClick={exportSelectedProfiles}><Download size={15} />Экспортировать</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-surface btn-compact" onClick={() => fileInputRef.current?.click()}><Upload size={15} />Импорт</button>
+            <button type="button" className="btn btn-surface btn-compact" disabled={profiles.length === 0} onClick={() => { setSelectedExportIds(new Set()); setExportSelection(true); }}><Download size={15} />Экспорт</button>
+          </>
+        )}
       </div>
-      {exportSelection && <div className="profile-export-picker"><span>Выберите профиль:</span>{profiles.map((prof) => <button key={prof.id} type="button" className="m3-chip" onClick={() => exportProfile(prof)}>{prof.name}</button>)}</div>}
       <div className="profiles-grid">
         {profiles.map((prof) => {
           const isActive = prof.id === activeProfileId;
+          const isExportSelected = selectedExportIds.has(prof.id);
           const stratText = formatStrategyName(prof.strategy, state.settings.shortStrategyNames);
 
           return (
@@ -182,17 +220,16 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
               key={prof.id}
               role="button"
               tabIndex={0}
-              className={`profile-card ${isActive ? 'active' : ''}`}
+              className={`profile-card ${isActive ? 'active' : ''} ${exportSelection ? 'export-selecting' : ''} ${isExportSelected ? 'export-selected' : ''}`}
               onClick={() => {
-                if (!busy && !isActive) {
-                  onActivateProfile(prof.id, false);
-                }
+                if (exportSelection) { toggleExportProfile(prof.id); return; }
+                if (!busy && !isActive) onActivateProfile(prof.id, false);
               }}
               onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && !busy && !isActive) {
-                  e.preventDefault();
-                  onActivateProfile(prof.id, false);
-                }
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                if (exportSelection) toggleExportProfile(prof.id);
+                else if (!busy && !isActive) onActivateProfile(prof.id, false);
               }}
             >
               {/* Top: Title, optional description & action buttons */}
@@ -211,12 +248,12 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   )}
                 </div>
 
-                <div className="profile-card-actions" onClick={(e) => e.stopPropagation()}>
+                <div className="profile-card-actions" aria-hidden={exportSelection} onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
                     className="btn-icon"
                     title="Дублировать профиль"
-                    disabled={busy}
+                    disabled={busy || exportSelection}
                     onClick={() => handleDuplicate(prof)}
                   >
                     <Copy size={14} />
@@ -225,7 +262,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     type="button"
                     className="btn-icon"
                     title="Изменить название и описание профиля"
-                    disabled={busy}
+                    disabled={busy || exportSelection}
                     onClick={() => openEditModal(prof)}
                   >
                     <Pencil size={14} />
@@ -235,7 +272,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       type="button"
                       className="btn-icon"
                       title="Удалить профиль"
-                      disabled={busy}
+                      disabled={busy || exportSelection}
                       onClick={() => onDeleteProfile(prof.id)}
                     >
                       <Trash2 size={14} />
@@ -280,6 +317,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   </span>
                 )}
               </div>
+              {exportSelection && <span className={`profile-export-check ${isExportSelected ? 'selected' : ''}`} aria-label={isExportSelected ? 'Профиль выбран' : 'Профиль не выбран'}>{isExportSelected && <Check size={13} strokeWidth={2.6} />}</span>}
             </div>
           );
         })}
@@ -288,7 +326,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         <button
           type="button"
           className="profile-add-card"
-          disabled={busy}
+          disabled={busy || exportSelection}
           onClick={openCreateModal}
         >
           <span className="profile-add-icon">

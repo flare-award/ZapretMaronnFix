@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ArrowUpCircle,
   Info,
+  Search,
 } from 'lucide-react';
 import { api, type CreateProfilePayload } from './api';
 import type {
@@ -64,6 +65,7 @@ export const App: React.FC = () => {
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppProgramUpdateResult | null>(null);
   const [checkingAppUpdate, setCheckingAppUpdate] = useState<boolean>(false);
+  const [settingsQuery, setSettingsQuery] = useState('');
   const settingsRef = useRef<AppSettings | null>(null);
   const initialLoadStartedRef = useRef(false);
   const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(null);
@@ -691,10 +693,17 @@ export const App: React.FC = () => {
 
       {/* Right Main Area */}
       <main className="main-area">
-        <header className="topbar">
+        <header className={`topbar ${tab === 'settings' ? 'topbar-with-search' : ''}`}>
           <div className="topbar-titles">
             <h1 className="page-title">{TAB_LABELS[tab]}</h1>
           </div>
+          {tab === 'settings' && (
+            <div className="input-wrap topbar-settings-search">
+              <Search size={16} className="input-icon" />
+              <input className="m3-input with-icon" value={settingsQuery} onChange={(event) => setSettingsQuery(event.target.value)} placeholder="Найти настройку" aria-label="Поиск по настройкам" />
+            </div>
+          )}
+          {tab === 'settings' && <div className="topbar-search-spacer" aria-hidden="true" />}
         </header>
 
         <div className={`scroll-content ${tab === 'connect' ? 'connect-viewport-locked' : ''}`}>
@@ -777,6 +786,7 @@ export const App: React.FC = () => {
               onUpdateSettings={handleUpdateSettings}
               onStateUpdated={setState}
               onNotify={notify}
+              settingsQuery={settingsQuery}
             />
           )}
 

@@ -16,7 +16,6 @@ import {
   ArrowUpCircle,
   Save,
   LayoutPanelLeft,
-  Search,
   Info,
   Cpu,
 } from 'lucide-react';
@@ -43,6 +42,7 @@ interface UpdatesSettingsViewProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onStateUpdated: (nextState: FullAppState) => void;
   onNotify: (msg: string, isError?: boolean) => void;
+  settingsQuery?: string;
 }
 
 export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
@@ -58,6 +58,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   onUpdateSettings,
   onStateUpdated,
   onNotify,
+  settingsQuery = '',
 }) => {
   const { settings, zapretInfo, appUpdateState } = state;
   const [customDir, setCustomDir] = useState<string>(settings.zapretDir);
@@ -65,7 +66,6 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
   const [downloadingZapretZip, setDownloadingZapretZip] = useState<boolean>(false);
   const [installingAppUpdate, setInstallingAppUpdate] = useState<boolean>(false);
   const [installPhaseText, setInstallPhaseText] = useState<string>('');
-  const [settingsQuery, setSettingsQuery] = useState<string>('');
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const configImportRef = useRef<HTMLInputElement | null>(null);
 
@@ -387,40 +387,21 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="about-actions">
-                {appUpdateInfo?.updateAvailable && (
-                  <button type="button" className="btn btn-primary" disabled={installingAppUpdate || checkingAppUpdate} onClick={handleInstallFromGitHub}>
-                    <Download size={14} />
-                    Обновить
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={appUpdateInfo?.updateAvailable ? 'btn btn-surface' : 'btn btn-tonal'}
-                  disabled={installingAppUpdate}
-                  onClick={onCheckAppUpdate}
-                >
-                  <RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />
-                  {checkingAppUpdate ? 'Проверка...' : 'Проверить'}
-                </button>
-              </div>
+
             </div>
 
             {latestAppChanges && (
-              <div className="latest-changes">
-                <div className="latest-changes-title">
-                  Что нового в версии {latestAppChanges.version}
-                  {latestAppChanges.date
-                    ? ` · ${new Date(`${latestAppChanges.date}T00:00:00`).toLocaleDateString('ru-RU')}`
-                    : ''}
-                </div>
-                <ul>
-                  {latestAppChanges.changes.map((change, index) => <li key={index}>{change}</li>)}
-                </ul>
+              <div className="release-notes-compact">
+                <strong>Что нового в версии {latestAppChanges.version}{latestAppChanges.date ? ` · ${new Date(`${latestAppChanges.date}T00:00:00`).toLocaleDateString('ru-RU')}` : ''}</strong>
+                <ul>{latestAppChanges.changes.map((change, index) => <li key={index}>{change}</li>)}</ul>
               </div>
             )}
 
-            <div className="about-secondary-actions">
+            <div className="about-actions below-changelog">
+              {appUpdateInfo?.updateAvailable && (
+                <button type="button" className="btn btn-primary" disabled={installingAppUpdate || checkingAppUpdate} onClick={handleInstallFromGitHub}><Download size={14} />Обновить</button>
+              )}
+              <button type="button" className={appUpdateInfo?.updateAvailable ? 'btn btn-surface' : 'btn btn-tonal'} disabled={installingAppUpdate} onClick={onCheckAppUpdate}><RefreshCw size={14} className={checkingAppUpdate ? 'spin-icon' : ''} />{checkingAppUpdate ? 'Проверка...' : 'Проверить'}</button>
               {state.rollbackInfo?.available && (
                 <button type="button" className="btn btn-surface" disabled={installingAppUpdate} onClick={handleRollbackUpdate}>
                   <RotateCcw size={14} />
@@ -454,29 +435,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="about-actions">
-                {updateInfo?.updateAvailable && (
-                  <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}>
-                    <CheckCircle2 size={14} />
-                    Пропустить обновление
-                  </button>
-                )}
-                <button type="button" className="btn btn-tonal" onClick={onCheckUpdate}>
-                  <RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />
-                  {checkingUpdate ? 'Проверка...' : 'Проверить'}
-                </button>
-              </div>
-            </div>
 
-            <div className="about-secondary-actions">
-              <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}>
-                <ExternalLink size={14} />
-                Релизы Zapret
-              </button>
-              <button type="button" className="btn btn-tonal" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}>
-                <Download size={14} />
-                {downloadingZapretZip ? 'Загрузка...' : 'Скачать Zapret'}
-              </button>
             </div>
 
             {updateInfo?.releaseNotes && (
@@ -485,24 +444,19 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
                 <div>{updateInfo.releaseNotes}</div>
               </div>
             )}
+
+            <div className="about-actions below-changelog">
+              {updateInfo?.updateAvailable && <button type="button" className="btn btn-surface" onClick={() => onUpdateSettings({ skippedZapretVersion: updateInfo.latestVersion })}><CheckCircle2 size={14} />Пропустить обновление</button>}
+              <button type="button" className="btn btn-tonal" onClick={onCheckUpdate}><RefreshCw size={14} className={checkingUpdate ? 'spin-icon' : ''} />{checkingUpdate ? 'Проверка...' : 'Проверить'}</button>
+              <button type="button" className="btn btn-surface" onClick={() => handleOpenExternal('https://github.com/Flowseal/zapret-discord-youtube/releases')}><ExternalLink size={14} />Релизы Zapret</button>
+              <button type="button" className="btn btn-tonal" disabled={downloadingZapretZip} onClick={handleDownloadLatestZapret}><Download size={14} />{downloadingZapretZip ? 'Загрузка...' : 'Скачать Zapret'}</button>
+            </div>
           </div>
         </>
       )}
 
       {mode === 'settings' && (
         <>
-          <div className="settings-search-panel">
-            <div className="input-wrap settings-search-wrap">
-              <Search size={16} className="input-icon" />
-              <input
-                className="m3-input with-icon settings-search-input"
-                value={settingsQuery}
-                onChange={(event) => setSettingsQuery(event.target.value)}
-                placeholder="Найти настройку"
-                aria-label="Поиск по настройкам"
-              />
-            </div>
-          </div>
           {noSearchResults && <div className="settings-search-empty">Настройки по этому запросу не найдены</div>}
 
           {itemMatches('интерфейс тема цветовая схема масштаб размер текста панелей кнопок значков акцент цвет карточки лучшие рекомендации короткие названия стратегии сортировка список под кнопкой подключение вертикальная раскладка разработчик конструктор параметры движка расположение') && (
