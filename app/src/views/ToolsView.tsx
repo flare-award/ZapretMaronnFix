@@ -362,7 +362,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onStateUpdated, onNotify }
       </div>
 
       <div className="tools-action-grid">
-        <div className="m3-card-compact tool-action-card">
+        <div className="m3-card-compact tool-action-card integrity-card">
           <div className="tool-action-head">
             <div className="brand-mark"><PackageCheck size={18} /></div>
             <div className="tool-action-copy"><div className="tool-action-title">Целостность установки</div><div className="tool-action-desc">Проверяет основные компоненты и восстанавливает только выбранные</div></div>

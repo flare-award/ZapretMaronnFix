@@ -33,7 +33,7 @@ export const HostsView: React.FC<HostsViewProps> = ({ onNotify }) => {
     return () => { window.removeEventListener('beforeunload', warn); delete document.body.dataset.unsavedEditor; };
   }, [isDirty]);
 
-  const run = async (action: () => Promise<{ content?: string; path?: string }>, message: string) => {
+  const run = async (action: () => Promise<{ content?: string; path?: string }>, message?: string) => {
     setBusy(true);
     try {
       const result = await action();
@@ -43,7 +43,7 @@ export const HostsView: React.FC<HostsViewProps> = ({ onNotify }) => {
       }
       if (result.path) setFilePath(result.path);
       api.getHostsBackups().then((response) => setBackups(response.backups)).catch(() => {});
-      onNotify(message);
+      if (message) onNotify(message);
     } catch (error) {
       onNotify(error instanceof Error ? error.message : String(error), true);
     } finally {
@@ -63,7 +63,7 @@ export const HostsView: React.FC<HostsViewProps> = ({ onNotify }) => {
             <div className="mono" style={{ marginTop: 4, fontSize: 11.5, color: 'var(--m3-text-muted)' }}>{filePath}</div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-surface" disabled={busy} onClick={() => run(api.openSystemHostsLocation, 'Папка hosts открыта')}>
+            <button className="btn btn-surface" disabled={busy} onClick={() => run(api.openSystemHostsLocation)}>
               <FolderOpen size={14} /> Открыть расположение
             </button>
             <button className="btn btn-tonal" disabled={busy} onClick={() => run(api.updateSystemHosts, 'Официальные записи hosts обновлены')}>

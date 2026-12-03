@@ -257,8 +257,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
   const handleOpenFolder = async () => {
     try {
-      const res = await api.openZapretFolder();
-      if (res.note) onNotify(res.note);
+      await api.openZapretFolder();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), true);
     }
@@ -416,7 +415,7 @@ export const UpdatesSettingsView: React.FC<UpdatesSettingsViewProps> = ({
 
       {mode === 'settings' && (
         <>
-          {noSearchResults && <div className="settings-search-empty">Настройки по этому запросу не найдены</div>}
+          {noSearchResults && <div className="settings-search-empty">По этому запросу ничего не нашлось.</div>}
 
           {itemMatches('интерфейс тема цветовая схема масштаб размер текста панелей кнопок значков акцент цвет карточки лучшие рекомендации короткие названия стратегии сортировка список под кнопкой подключение вертикальная раскладка разработчик конструктор параметры движка расположение') && (
             <div className="m3-card settings-section-card">
