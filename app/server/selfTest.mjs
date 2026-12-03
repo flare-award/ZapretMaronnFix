@@ -31,6 +31,9 @@ for (const engine of ['winws2', 'winws']) {
   }
 }
 
+const serviceScript = fs.readFileSync(path.join(zapretDir, 'service.bat'), 'utf8');
+assert(/set\s+"LOCAL_VERSION=2\.0\.0"/i.test(serviceScript), 'service.bat не соответствует Zapret 2.0.0');
+
 const ico = fs.readFileSync(path.join(REPO_ROOT, 'app', 'host', 'app.ico'));
 assert(ico.readUInt16LE(0) === 0 && ico.readUInt16LE(2) === 1 && ico.readUInt16LE(4) >= 3, 'Некорректный app.ico');
 for (const rel of ['app/host/ZapretControl.cs', 'app/host/NativeServer.ps1']) {
