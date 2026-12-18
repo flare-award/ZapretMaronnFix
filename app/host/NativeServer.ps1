@@ -175,16 +175,24 @@ function Start-WinwsDirect($strategyName) {
     if ($settings.packetEngine -ne "winws") {
         Stop-WinwsDirect
         & netsh interface tcp set global timestamps=enabled | Out-Null
-        # Execute the upstream BAT unchanged. service.bat is the authority for
-        # filter files, YouTube WS settings and all CMD expansion/quoting.
-        $cmdLine = '/d /s /c ""{0}""' -f $batPath
-        Start-Process -FilePath $env:ComSpec -ArgumentList $cmdLine -WorkingDirectory $zDir -WindowStyle Hidden | Out-Null
+        # Keep upstream service.bat expansion unchanged, but replace START /MIN
+        # with START /B so winws2 shares this hidden CMD console instead of
+        # creating an empty visible console window.
+        $sourceBat = [IO.File]::ReadAllText($batPath)
+        $hiddenBat = [regex]::Replace($sourceBat, '^(start\s+"zapret:[^"\r\n]*"\s+)/min(?=\s+"?%BIN%winws2\.exe"?)', '$1/b', [Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [Text.RegularExpressions.RegexOptions]::Multiline)
+        if ($hiddenBat -eq $sourceBat) { throw "$batName`: не найдена штатная команда запуска winws2" }
+        $launchBat = Join-Path $zDir ("service.zapret-control-launch-{0}-{1}.bat" -f $PID, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+        [IO.File]::WriteAllText($launchBat, $hiddenBat, (New-Object Text.UTF8Encoding($false)))
+        $cmdLine = '/d /s /c ""{0}""' -f $launchBat
+        $launcher = Start-Process -FilePath $env:ComSpec -ArgumentList $cmdLine -WorkingDirectory $zDir -WindowStyle Hidden -PassThru
         $deadline = [DateTime]::UtcNow.AddSeconds(5)
         do {
             $started = Get-Process -Name "winws2" -ErrorAction SilentlyContinue | Sort-Object StartTime -Descending | Select-Object -First 1
             if ($started) { break }
             Start-Sleep -Milliseconds 200
         } while ([DateTime]::UtcNow -lt $deadline)
+        try { [void]$launcher.WaitForExit(3000) } catch {}
+        Remove-Item -LiteralPath $launchBat -Force -ErrorAction SilentlyContinue
         if (-not $started) { throw "winws2 не запустился через исходный BAT-файл $batName" }
         $script:ActiveWinws = $started
         $script:ActiveStrategy = $batName

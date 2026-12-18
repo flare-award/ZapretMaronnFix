@@ -317,7 +317,12 @@ export async function startStrategyProcess(strategyFileOverride, options = {}) {
       });
     } else {
       // service.bat remains the sole authority for all filter state and CMD expansion.
-      await launchStrategyBat(zapretDir, strategyFile, settings.packetEngine);
+      await launchStrategyBat(
+        zapretDir,
+        strategyFile,
+        settings.packetEngine,
+        !settings.showWinwsConsole
+      );
       if (!(await waitForWindowsProcess(parsed.executableName))) {
         throw new Error(`${parsed.executableName} не запустился через ${strategyFile}`);
       }
@@ -748,15 +753,45 @@ async function waitForWindowsProcess(imageName, timeoutMs = 5000) {
   return false;
 }
 
-async function launchStrategyBat(zapretDir, strategyFile, packetEngine = 'winws2') {
+async function launchStrategyBat(
+  zapretDir,
+  strategyFile,
+  packetEngine = 'winws2',
+  hideWinwsConsole = true
+) {
   const strategyDir = packetEngine === 'winws' ? path.join(zapretDir, 'legacy') : zapretDir;
-  const batPath = path.join(strategyDir, strategyFile);
-  if (!fs.existsSync(batPath)) throw new Error(`Стратегия не найдена: ${strategyFile}`);
+  const sourceBatPath = path.join(strategyDir, strategyFile);
+  if (!fs.existsSync(sourceBatPath)) throw new Error(`Стратегия не найдена: ${strategyFile}`);
+
+  let batPath = sourceBatPath;
+  let temporaryBatPath = null;
+  if (hideWinwsConsole && packetEngine !== 'winws') {
+    // Upstream BATs use START /MIN, which intentionally creates a visible
+    // console window. Keep the BAT and all service.bat expansion unchanged,
+    // but use START /B so winws2 stays attached to our hidden CMD console.
+    const source = fs.readFileSync(sourceBatPath, 'utf8');
+    const hidden = source.replace(
+      /^(start\s+"zapret:[^"\r\n]*"\s+)\/min(?=\s+"?%BIN%winws2\.exe"?)/im,
+      '$1/b'
+    );
+    if (hidden === source) {
+      throw new Error(`${strategyFile}: не найдена штатная команда запуска winws2`);
+    }
+    for (const staleName of fs.readdirSync(strategyDir)) {
+      if (!/^service\.zapret-control-launch-\d+-\d+\.bat$/i.test(staleName)) continue;
+      try { fs.unlinkSync(path.join(strategyDir, staleName)); } catch { /* best effort */ }
+    }
+    temporaryBatPath = path.join(
+      strategyDir,
+      `service.zapret-control-launch-${process.pid}-${Date.now()}.bat`
+    );
+    fs.writeFileSync(temporaryBatPath, hidden, 'utf8');
+    batPath = temporaryBatPath;
+  }
   if (batPath.includes('"')) throw new Error('Путь к стратегии содержит недопустимую кавычку');
 
   // cmd.exe applies its own unusual /S /C quote stripping. Pass the canonical
-  // /c ""C:\path with spaces\strategy.bat"" form verbatim; otherwise Node
-  // quotes `call "..."` again and CMD tries to execute a filename with quotes.
+  // /c ""C:\path with spaces\strategy.bat"" form verbatim.
   const child = spawn(
     process.env.ComSpec || 'cmd.exe',
     ['/d', '/s', '/c', `""${batPath}""`],
@@ -768,9 +803,17 @@ async function launchStrategyBat(zapretDir, strategyFile, packetEngine = 'winws2
       stdio: 'ignore',
     }
   );
+  const removeTemporaryBat = () => {
+    if (!temporaryBatPath) return;
+    try { fs.unlinkSync(temporaryBatPath); } catch { /* cleanup on next launch */ }
+  };
+  child.once('exit', removeTemporaryBat);
   await new Promise((resolve, reject) => {
     child.once('spawn', resolve);
-    child.once('error', reject);
+    child.once('error', (error) => {
+      removeTemporaryBat();
+      reject(error);
+    });
   });
   child.unref();
 }
