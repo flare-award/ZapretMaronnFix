@@ -172,6 +172,26 @@ function Start-WinwsDirect($strategyName) {
     }
     if (-not (Test-Path $batPath)) { throw "Файл стратегии не найден для выбранного движка: $batName" }
 
+    if ($settings.packetEngine -ne "winws") {
+        Stop-WinwsDirect
+        & netsh interface tcp set global timestamps=enabled | Out-Null
+        # Execute the upstream BAT unchanged. service.bat is the authority for
+        # filter files, YouTube WS settings and all CMD expansion/quoting.
+        $cmdArgs = @('/d', '/s', '/c', "call `"$batPath`"")
+        Start-Process -FilePath $env:ComSpec -ArgumentList $cmdArgs -WorkingDirectory $zDir -WindowStyle Hidden | Out-Null
+        $deadline = [DateTime]::UtcNow.AddSeconds(5)
+        do {
+            $started = Get-Process -Name "winws2" -ErrorAction SilentlyContinue | Sort-Object StartTime -Descending | Select-Object -First 1
+            if ($started) { break }
+            Start-Sleep -Milliseconds 200
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if (-not $started) { throw "winws2 не запустился через исходный BAT-файл $batName" }
+        $script:ActiveWinws = $started
+        $script:ActiveStrategy = $batName
+        $script:StartedAtMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+        return
+    }
+
     $gf = Read-GameFilter $zDir
     $effTcp = if ($gf.mode -in @("all", "tcp")) { $gf.tcpRange } else { "12" }
     $effUdp = if ($gf.mode -in @("all", "udp")) { $gf.udpRange } else { "12" }

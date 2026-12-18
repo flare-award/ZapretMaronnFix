@@ -1032,6 +1032,7 @@ export function parseBatWinwsArgs(zapretDir, batFileName, engineOverride = null)
     throw new Error(`Стратегия ${batFileName} не найдена для выбранного движка`);
   }
   const gf = readGameFilter(zapretDir);
+  const legacyGameFilter = gf.mode === 'udp' ? gf.udpRange : gf.effectiveTcp;
   const binDir = path.join(zapretDir, 'bin') + path.sep;
   const listsDir = path.join(zapretDir, 'lists') + path.sep;
 
@@ -1064,14 +1065,42 @@ export function parseBatWinwsArgs(zapretDir, batFileName, engineOverride = null)
     .split(/\r?\n(?!(?:\s*--|\s*$))/)[0]
     .replace(/\r?\n/g, ' ');
 
+  const luaDir = path.join(zapretDir, 'lua');
+  const youtubeWsMode = currentSettings.youtubeWsMode || 'ws-disorder';
+  const youtubeWsModeParts = {
+    'ws-fake': {
+      extra: '--blob=gz:0x00000000',
+      actions: '--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero',
+    },
+    'ws-disorder': {
+      extra: '',
+      actions: '--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero',
+    },
+    'ws-disorder2': {
+      extra: '',
+      actions: '--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero',
+    },
+  }[youtubeWsMode] || null;
+  const youtubeWsOptions = youtubeWsModeParts
+    ? `--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"${path.join(luaDir, 'wssize-compensate.lua')}" --lua-init=@"${path.join(luaDir, 'wssize-retry.lua')}"${youtubeWsModeParts.extra ? ` ${youtubeWsModeParts.extra}` : ''}`
+    : '';
+  const youtubeWsProfile = youtubeWsModeParts
+    ? `--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello ${youtubeWsModeParts.actions} --new`
+    : '';
+
+  // Resolve the same variables service.bat resolves when an official strategy is
+  // started directly. Keeping the placeholders in the command makes winws2 exit
+  // immediately, while appending the profile at the end changes profile priority.
   const expanded = afterExe
     .replace(/%BIN%/gi, binDir)
     .replace(/%LISTS%/gi, listsDir)
-    .replace(/%LUA%/gi, path.join(zapretDir, 'lua') + path.sep)
+    .replace(/%LUA%/gi, luaDir + path.sep)
     .replace(/%~dp0/gi, zapretDir + path.sep)
     .replace(/%GameFilterTCP%/gi, gf.effectiveTcp)
     .replace(/%GameFilterUDP%/gi, gf.effectiveUdp)
-    .replace(/%GameFilter%/gi, gf.effectiveTcp);
+    .replace(/%GameFilter%/gi, legacyGameFilter)
+    .replace(/%YoutubeWSOptions%/gi, youtubeWsOptions)
+    .replace(/%YoutubeWSProfile%/gi, youtubeWsProfile);
 
   // Tokenize respecting double quotes (just like Windows CommandLineToArgvW)
   const args = [];
@@ -1087,36 +1116,11 @@ export function parseBatWinwsArgs(zapretDir, batFileName, engineOverride = null)
     args.push(tok.replace(/"/g, ''));
   }
 
-  const youtubeWsMode = currentSettings.youtubeWsMode || 'ws-disorder';
-  if (executableName === 'winws2.exe' && youtubeWsMode !== 'disabled' && !args.some((arg) => arg.includes('wssize_compensate') || arg.includes('--name=GooglevideoWS'))) {
-    const actions = {
-      'ws-fake': ['--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5', '--lua-desync=multidisorder:pos=1,midsld:ip_id=zero'],
-      'ws-disorder': ['--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero'],
-      'ws-disorder2': ['--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero'],
-    }[youtubeWsMode] || [];
-    const luaDir = path.join(zapretDir, 'lua');
-    args.push(
-      '--wf-tcp-empty=1',
-      '--ipcache-hostname=1',
-      `--lua-init=@${path.join(luaDir, 'wssize-compensate.lua')}`,
-      `--lua-init=@${path.join(luaDir, 'wssize-retry.lua')}`
-    );
-    if (youtubeWsMode === 'ws-fake') args.push('--blob=gz:0x00000000');
-    args.push(
-      '--name=GooglevideoWS',
-      '--filter-tcp=443',
-      '--hostlist-domains=googlevideo.com',
-      '--payload=all',
-      '--in-range=-s1',
-      '--lua-desync=wssize_first_retry',
-      '--lua-desync=wssize_compensate',
-      '--in-range=x',
-      '--lua-desync=wssize:wsize=1:scale=1',
-      '--payload=tls_client_hello',
-      ...actions,
-      '--new'
-    );
+  const unresolvedVariable = args.find((arg) => /%[A-Za-z][A-Za-z0-9_]*%/.test(arg));
+  if (unresolvedVariable) {
+    throw new Error(`В стратегии ${batFileName} осталась нераскрытая переменная ${unresolvedVariable}`);
   }
+
   return {
     executableName,
     winwsPath: path.join(zapretDir, 'bin', executableName),

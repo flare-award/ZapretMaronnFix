@@ -23,6 +23,7 @@ const execFileAsync = promisify(execFile);
 const isWin = os.platform() === 'win32';
 
 let activeChild = null;
+let activeProcessMonitor = null;
 let stoppingIntentionally = false;
 let crashTimestamps = [];
 let runtimeChangeListener = null;
@@ -107,6 +108,10 @@ async function unloadWinDivertDriverIfIdle() {
 }
 
 export async function shutdownBypassServicesAndDriver() {
+  if (activeProcessMonitor) {
+    clearInterval(activeProcessMonitor);
+    activeProcessMonitor = null;
+  }
   if (activeChild) {
     try {
       activeChild.removeAllListeners('exit');
@@ -177,6 +182,10 @@ export async function enableTcpTimestampsAction() {
 export async function stopStrategyProcess(options = {}) {
   const strategyWasRunning = runtimeState.running ? runtimeState.activeStrategy : null;
   stoppingIntentionally = true;
+  if (activeProcessMonitor) {
+    clearInterval(activeProcessMonitor);
+    activeProcessMonitor = null;
+  }
   if (activeChild) {
     try {
       activeChild.removeAllListeners('exit');
@@ -279,43 +288,71 @@ export async function startStrategyProcess(strategyFileOverride, options = {}) {
       throw new Error(`Не найден исполняемый файл ${parsed.winwsPath}`);
     }
     await enableTcpTimestampsOnWindows();
-    const child = spawn(parsed.winwsPath, parsed.args, {
-      cwd: parsed.cwd,
-      windowsHide: !settings.showWinwsConsole,
-      stdio: 'ignore',
-    });
-    activeChild = child;
-    child.on('exit', () => {
-      if (activeChild === child) {
-        activeChild = null;
-        runtimeState.running = false;
-        runtimeState.pid = null;
-        runtimeState.startedAt = null;
-        scheduleCrashAutoRecovery(strategyFile);
+    // Current upstream winws2 strategies are executed as their original BAT
+    // files. Archived winws strategies live in a compatibility subfolder
+    // without their own service.bat/bin tree, so that legacy engine keeps the
+    // direct compatibility launcher.
+    if (settings.packetEngine === 'winws') {
+      const child = spawn(parsed.winwsPath, parsed.args, {
+        cwd: parsed.cwd,
+        windowsHide: !settings.showWinwsConsole,
+        detached: true,
+        stdio: 'ignore',
+      });
+      activeChild = child;
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 650);
+        child.once('error', (error) => { clearTimeout(timer); reject(error); });
+        child.once('exit', () => { clearTimeout(timer); reject(new Error('winws.exe завершился сразу после запуска')); });
+      });
+      child.on('exit', () => {
+        if (activeChild === child) {
+          activeChild = null;
+          runtimeState.running = false;
+          runtimeState.pid = null;
+          runtimeState.startedAt = null;
+          scheduleCrashAutoRecovery(strategyFile);
+          notifyRuntimeChanged();
+        }
+      });
+    } else {
+      // service.bat remains the sole authority for all filter state and CMD expansion.
+      await launchStrategyBat(zapretDir, strategyFile, settings.packetEngine);
+      if (!(await waitForWindowsProcess(parsed.executableName))) {
+        throw new Error(`${parsed.executableName} не запустился через ${strategyFile}`);
       }
-    });
-    child.on('error', () => {
-      if (activeChild === child) {
-        activeChild = null;
-        runtimeState.running = false;
-        runtimeState.pid = null;
-        runtimeState.startedAt = null;
-        scheduleCrashAutoRecovery(strategyFile);
-      }
-    });
+    }
 
     runtimeState = {
       ...runtimeState,
       running: true,
       activeStrategy: strategyFile,
       startedAt: Date.now(),
-      pid: child.pid || null,
+      pid: activeChild?.pid || null,
       appliedGameFilter: parsed.appliedGameFilter,
       appliedIpsetMode: ipset.mode,
-      expandedCommand: parsed.expandedPreview,
+      expandedCommand: settings.packetEngine === 'winws'
+        ? parsed.expandedPreview
+        : `cmd.exe /d /s /c call "${path.join(zapretDir, strategyFile)}"`,
       lastExitReason: null,
       modeNote: null,
     };
+    if (settings.packetEngine !== 'winws') {
+      activeProcessMonitor = setInterval(async () => {
+        if (!runtimeState.running || !(await isWindowsProcessRunning(parsed.executableName))) {
+          if (activeProcessMonitor) clearInterval(activeProcessMonitor);
+          activeProcessMonitor = null;
+          if (runtimeState.running) {
+            runtimeState.running = false;
+            runtimeState.pid = null;
+            runtimeState.startedAt = null;
+            scheduleCrashAutoRecovery(strategyFile);
+            notifyRuntimeChanged();
+          }
+        }
+      }, 1500);
+      activeProcessMonitor.unref?.();
+    }
   } else {
     // Non-Windows preview sandbox: hold lightweight session state without WinDivert driver
     runtimeState = {
@@ -512,6 +549,9 @@ async function checkSingleTargetWindows(target, timeoutSec = 4) {
   const runCurl = async (extraArgs) => {
     try {
       await execFileAsync('curl.exe', [
+        '-q',
+        '--noproxy',
+        '*',
         '-I',
         '-s',
         '-m',
@@ -533,12 +573,14 @@ async function checkSingleTargetWindows(target, timeoutSec = 4) {
     }
   };
 
-  const [http, tls12, tls13, tcpPing] = await Promise.all([
-    runCurl(['--http1.1']),
-    runCurl(['--tlsv1.2', '--tls-max', '1.2']),
-    runCurl(['--tlsv1.3', '--tls-max', '1.3']),
-    measureTcpConnectMs(target.pingHost, 443, 2200),
-  ]);
+  // Match the original Flowseal tester: protocol checks for one target are
+  // sequential. Launching every HTTP/TLS probe simultaneously made mobile and
+  // otherwise high-latency links report entire strategies as failed.
+  const tcpPingPromise = measureTcpConnectMs(target.pingHost, 443, 2200);
+  const http = await runCurl(['--http1.1']);
+  const tls12 = await runCurl(['--tlsv1.2', '--tls-max', '1.2']);
+  const tls13 = await runCurl(['--tlsv1.3', '--tls-max', '1.3']);
+  const tcpPing = await tcpPingPromise;
 
   return {
     id: target.id,
@@ -670,24 +712,81 @@ export async function runQuickLiveProbe() {
   };
 }
 
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const runners = Array.from({ length: Math.min(Math.max(1, concurrency), items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await worker(items[index], index);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+async function isWindowsProcessRunning(imageName) {
+  try {
+    const { stdout } = await execFileAsync(
+      'tasklist.exe',
+      ['/FI', `IMAGENAME eq ${imageName}`, '/FO', 'CSV', '/NH'],
+      { windowsHide: true, timeout: 3000 }
+    );
+    return String(stdout || '').toLowerCase().includes(`"${imageName.toLowerCase()}"`);
+  } catch {
+    return false;
+  }
+}
+
+async function waitForWindowsProcess(imageName, timeoutMs = 5000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (await isWindowsProcessRunning(imageName)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return false;
+}
+
+async function launchStrategyBat(zapretDir, strategyFile, packetEngine = 'winws2') {
+  const strategyDir = packetEngine === 'winws' ? path.join(zapretDir, 'legacy') : zapretDir;
+  const batPath = path.join(strategyDir, strategyFile);
+  if (!fs.existsSync(batPath)) throw new Error(`Стратегия не найдена: ${strategyFile}`);
+  await execFileAsync(
+    process.env.ComSpec || 'cmd.exe',
+    ['/d', '/s', '/c', `call "${batPath}"`],
+    { cwd: strategyDir, windowsHide: true, timeout: 30000 }
+  );
+}
+
 async function evaluateStrategyAgainstTargets(zapretDir, stratFile, targetsSubset, timeoutSec, previewCtx) {
   if (isWin) {
-    const parsed = parseBatWinwsArgs(zapretDir, stratFile);
+    const settings = loadSettings();
+    const executableName = settings.packetEngine === 'winws' ? 'winws.exe' : 'winws2.exe';
     await killExistingWinwsProcessesOnWindows();
-    const child = spawn(parsed.winwsPath, parsed.args, {
-      cwd: parsed.cwd,
-      windowsHide: true,
-      stdio: 'ignore',
-    });
-    await new Promise((r) => setTimeout(r, 850));
+    if (settings.packetEngine === 'winws') {
+      const parsed = parseBatWinwsArgs(zapretDir, stratFile, 'winws');
+      const child = spawn(parsed.winwsPath, parsed.args, {
+        cwd: parsed.cwd,
+        windowsHide: true,
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+    } else {
+      await launchStrategyBat(zapretDir, stratFile, settings.packetEngine);
+    }
+    if (!(await waitForWindowsProcess(executableName))) {
+      throw new Error(`${stratFile}: ${executableName} не запустился через стратегию.`);
+    }
     try {
-      return await Promise.all(targetsSubset.map((t) => checkSingleTargetWindows(t, timeoutSec)));
+      const maxParallelTargets = Math.min(8, Math.max(2, os.cpus().length));
+      return await mapWithConcurrency(
+        targetsSubset,
+        maxParallelTargets,
+        (target) => checkSingleTargetWindows(target, timeoutSec)
+      );
     } finally {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        // ignore
-      }
       await killExistingWinwsProcessesOnWindows();
     }
   }

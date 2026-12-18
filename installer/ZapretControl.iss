@@ -1,6 +1,6 @@
 #define MyAppName "Zapret Control"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.3.8"
+  #define MyAppVersion "1.3.9"
 #endif
 #define MyAppPublisher "flare-award"
 #define MyAppExeName "ZapretControl.exe"

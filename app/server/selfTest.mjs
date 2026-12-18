@@ -19,6 +19,12 @@ for (const engine of ['winws2', 'winws']) {
       const parsed = parseBatWinwsArgs(zapretDir, strategy.fileName, engine);
       assert(parsed.executableName === `${engine}.exe`, `${strategy.fileName}: ожидался ${engine}.exe`);
       assert(parsed.args.length > 0, `${strategy.fileName}: нет аргументов`);
+      assert(!parsed.args.some((arg) => /%[A-Za-z][A-Za-z0-9_]*%/.test(arg)), `${strategy.fileName}: остались нераскрытые переменные service.bat`);
+      if (engine === 'winws2') {
+        const wsIndex = parsed.args.indexOf('--name=GooglevideoWS');
+        const firstRegularProfile = parsed.args.findIndex((arg) => /^--name=/.test(arg) && arg !== '--name=GooglevideoWS');
+        assert(wsIndex === -1 || firstRegularProfile === -1 || wsIndex < firstRegularProfile, `${strategy.fileName}: нарушен порядок профиля YouTube WS`);
+      }
       assert(fs.existsSync(parsed.winwsPath), `${strategy.fileName}: отсутствует ${parsed.executableName}`);
       for (const arg of parsed.args.filter((item) => item.startsWith('--lua-init=@'))) {
         const luaPath = arg.slice('--lua-init=@'.length);
