@@ -799,7 +799,10 @@ async function launchStrategyBat(
       cwd: strategyDir,
       windowsHide: true,
       windowsVerbatimArguments: true,
-      detached: true,
+      // Do not use detached mode here: on Windows it allocates a separate
+      // console. service.bat's FOR /F helpers (findstr, powershell, etc.) then
+      // create several visible CMD windows even though the parent was hidden.
+      detached: false,
       stdio: 'ignore',
     }
   );
