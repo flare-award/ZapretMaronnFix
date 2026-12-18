@@ -177,8 +177,8 @@ function Start-WinwsDirect($strategyName) {
         & netsh interface tcp set global timestamps=enabled | Out-Null
         # Execute the upstream BAT unchanged. service.bat is the authority for
         # filter files, YouTube WS settings and all CMD expansion/quoting.
-        $cmdArgs = @('/d', '/s', '/c', "call `"$batPath`"")
-        Start-Process -FilePath $env:ComSpec -ArgumentList $cmdArgs -WorkingDirectory $zDir -WindowStyle Hidden | Out-Null
+        $cmdLine = '/d /s /c ""{0}""' -f $batPath
+        Start-Process -FilePath $env:ComSpec -ArgumentList $cmdLine -WorkingDirectory $zDir -WindowStyle Hidden | Out-Null
         $deadline = [DateTime]::UtcNow.AddSeconds(5)
         do {
             $started = Get-Process -Name "winws2" -ErrorAction SilentlyContinue | Sort-Object StartTime -Descending | Select-Object -First 1

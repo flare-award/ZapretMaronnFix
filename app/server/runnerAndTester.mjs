@@ -752,11 +752,27 @@ async function launchStrategyBat(zapretDir, strategyFile, packetEngine = 'winws2
   const strategyDir = packetEngine === 'winws' ? path.join(zapretDir, 'legacy') : zapretDir;
   const batPath = path.join(strategyDir, strategyFile);
   if (!fs.existsSync(batPath)) throw new Error(`Стратегия не найдена: ${strategyFile}`);
-  await execFileAsync(
+  if (batPath.includes('"')) throw new Error('Путь к стратегии содержит недопустимую кавычку');
+
+  // cmd.exe applies its own unusual /S /C quote stripping. Pass the canonical
+  // /c ""C:\path with spaces\strategy.bat"" form verbatim; otherwise Node
+  // quotes `call "..."` again and CMD tries to execute a filename with quotes.
+  const child = spawn(
     process.env.ComSpec || 'cmd.exe',
-    ['/d', '/s', '/c', `call "${batPath}"`],
-    { cwd: strategyDir, windowsHide: true, timeout: 30000 }
+    ['/d', '/s', '/c', `""${batPath}""`],
+    {
+      cwd: strategyDir,
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+      detached: true,
+      stdio: 'ignore',
+    }
   );
+  await new Promise((resolve, reject) => {
+    child.once('spawn', resolve);
+    child.once('error', reject);
+  });
+  child.unref();
 }
 
 async function evaluateStrategyAgainstTargets(zapretDir, stratFile, targetsSubset, timeoutSec, previewCtx) {
